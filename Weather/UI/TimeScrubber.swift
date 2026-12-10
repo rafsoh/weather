@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// Moves every city forward in time together, up to two days. The track is painted with the
@@ -79,10 +82,14 @@ struct TimeScrubber: View {
         }
     }
 
-    private var moment: Date { now.addingTimeInterval(offsetHours * 3_600) }
+    private var moment: Date {
+        now.addingTimeInterval(offsetHours * 3600)
+    }
 
     private var title: String {
-        if offsetHours < 0.25 { return "Now" }
+        if offsetHours < 0.25 {
+            return "Now"
+        }
         let hours = Int(offsetHours.rounded())
         return "In \(hours) hour\(hours == 1 ? "" : "s")"
     }
@@ -90,8 +97,12 @@ struct TimeScrubber: View {
     private var subtitle: String {
         let tz = TimeZone.current
         let time = LocalTime.time(moment, in: tz)
-        if LocalTime.isSameDay(moment, now, in: tz) { return "Today \(time)" }
-        if LocalTime.isSameDay(moment, now.addingTimeInterval(86_400), in: tz) { return "Tmrw \(time)" }
+        if LocalTime.isSameDay(moment, now, in: tz) {
+            return "Today \(time)"
+        }
+        if LocalTime.isSameDay(moment, now.addingTimeInterval(86400), in: tz) {
+            return "Tmrw \(time)"
+        }
         return "\(LocalTime.weekday(moment, in: tz)) \(time)"
     }
 
@@ -109,7 +120,7 @@ struct TimeScrubber: View {
         let day = SIMD3<Float>(1.0, 0.97, 0.88)
         let dusk = SIMD3<Float>(1.0, 0.58, 0.36)
         let stops = stride(from: 0.0, through: Self.range, by: 1).map { hour -> Gradient.Stop in
-            let date = now.addingTimeInterval(hour * 3_600)
+            let date = now.addingTimeInterval(hour * 3600)
             let altitude = Float(Astronomy.sun(at: date, latitude: homeCity.latitude, longitude: homeCity.longitude).altitude)
             let daylight = SkyState.smooth(-6, 6, altitude)
             let twilight = max(0, 1 - abs(altitude) / 7)
@@ -124,7 +135,7 @@ struct TimeScrubber: View {
         Canvas { context, size in
             let tz = TimeZone.current
             for hour in stride(from: 0, through: Int(Self.range), by: 1) {
-                let date = now.addingTimeInterval(Double(hour) * 3_600)
+                let date = now.addingTimeInterval(Double(hour) * 3600)
                 let local = LocalTime.hourOfDay(date, in: tz)
                 guard local == 0, hour > 0 else { continue }
                 // A small mark at each midnight, above the track, so days are easy to count.

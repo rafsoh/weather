@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import CoreLocation
 import Foundation
 import Observation
@@ -63,7 +66,9 @@ final class CityStore {
     }
 
     /// The moment "now" stands for. Demo mode can pin it so screenshots are repeatable.
-    func now() -> Date { demo?.now ?? Date() }
+    func now() -> Date {
+        demo?.now ?? Date()
+    }
 
     // MARK: Editing
 
@@ -107,10 +112,14 @@ final class CityStore {
             city.region = region
             city.latitude = latitude
             city.longitude = longitude
-            if let timeZoneID { city.timeZoneID = timeZoneID }
+            if let timeZoneID {
+                city.timeZoneID = timeZoneID
+            }
             cities[index] = city
             save()
-            if moved { Task { await refresh(city, force: true) } }
+            if moved {
+                Task { await refresh(city, force: true) }
+            }
         } else {
             let city = City(
                 name: name, region: region, latitude: latitude, longitude: longitude,
@@ -136,7 +145,9 @@ final class CityStore {
 
     func refresh(_ city: City, force: Bool = false) async {
         guard demo == nil, !loading.contains(city.id) else { return }
-        if !force, let existing = forecasts[city.id], Date().timeIntervalSince(existing.fetchedAt) < Self.staleAfter { return }
+        if !force, let existing = forecasts[city.id], Date().timeIntervalSince(existing.fetchedAt) < Self.staleAfter {
+            return
+        }
         loading.insert(city.id)
         defer { loading.remove(city.id) }
         do {

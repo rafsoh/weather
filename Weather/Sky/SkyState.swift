@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 import simd
 
@@ -20,7 +23,9 @@ struct SkyState: Equatable {
     var cloudShade: SIMD3<Float>
 
     /// True when white text reads better than dark text over the middle of this sky.
-    var prefersLightText: Bool { prefersLightText(atY: 0.45) }
+    var prefersLightText: Bool {
+        prefersLightText(atY: 0.45)
+    }
 
     /// Picks white or dark ink by contrast against the sky behind text sitting at `y`
     /// (0 is the top of the band, 1 the horizon). Leans slightly toward white, which carries a soft shadow.
@@ -57,7 +62,9 @@ struct SkyState: Equatable {
     private static let darkInkLuminance: Float = relativeLuminance(SIMD3<Float>(11.0 / 255, 27.0 / 255, 46.0 / 255))
 
     static func relativeLuminance(_ srgb: SIMD3<Float>) -> Float {
-        func linear(_ c: Float) -> Float { c <= 0.040_45 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        func linear(_ c: Float) -> Float {
+            c <= 0.040_45 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
         return 0.2126 * linear(srgb.x) + 0.7152 * linear(srgb.y) + 0.0722 * linear(srgb.z)
     }
 
@@ -85,13 +92,22 @@ extension SkyState {
                 let snowShare = condition.isSnow ? 1.0 : (point.precipitation > 0 ? min(1, point.snowfall * 0.7 / max(point.precipitation, 0.01)) : 0)
                 snow = amount * snowShare
                 rain = amount * (1 - snowShare)
-                if condition == .heavyRain { rain = max(rain, 0.85) }
-                if condition == .heavySnow { snow = max(snow, 0.85) }
+                if condition == .heavyRain {
+                    rain = max(rain, 0.85)
+                }
+                if condition == .heavySnow {
+                    snow = max(snow, 0.85)
+                }
                 cloud = max(cloud, 0.8)
             }
-            if condition == .thunderstorm { thunder = 1; rain = max(rain, 0.7) }
-            if condition == .fog { fog = 0.85 }
-            let visibilityFog = 1 - min(1, max(0, (point.visibility - 400) / 9_000))
+            if condition == .thunderstorm {
+                thunder = 1
+                rain = max(rain, 0.7)
+            }
+            if condition == .fog {
+                fog = 0.85
+            }
+            let visibilityFog = 1 - min(1, max(0, (point.visibility - 400) / 9000))
             fog = max(fog, visibilityFog * 0.8)
             wind = point.windSpeed
         }
@@ -159,7 +175,9 @@ extension SkyState {
     /// Where a body at `altitude` sits in a band: 1 is the horizon at the bottom edge, 0 the top.
     /// Compressed so the high sun still sits inside short bands.
     static func skyHeight(_ altitude: Float) -> Float {
-        if altitude <= 0 { return 1 - altitude / 25 }
+        if altitude <= 0 {
+            return 1 - altitude / 25
+        }
         return 1 - 0.82 * pow(min(altitude, 90) / 90, 0.55)
     }
 
@@ -196,7 +214,7 @@ enum SkyPalette {
 
     static func sample(altitude: Float) -> Key {
         let a = min(max(altitude, -90), 90)
-        for index in 1..<keys.count where a <= keys[index].altitude {
+        for index in 1 ..< keys.count where a <= keys[index].altitude {
             let lower = keys[index - 1]
             let upper = keys[index]
             var t = (a - lower.altitude) / (upper.altitude - lower.altitude)

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// One hour of forecast. Temperatures are Celsius, wind km/h, precipitation mm, visibility metres.
@@ -20,7 +23,9 @@ struct HourPoint: Codable, Hashable {
     var uvIndex: Double
     var isDay: Bool
 
-    var condition: Condition { Condition(wmo: weatherCode) }
+    var condition: Condition {
+        Condition(wmo: weatherCode)
+    }
 }
 
 struct DayPoint: Codable, Hashable {
@@ -36,7 +41,9 @@ struct DayPoint: Codable, Hashable {
     var uvIndexMax: Double
     var windMax: Double
 
-    var condition: Condition { Condition(wmo: weatherCode) }
+    var condition: Condition {
+        Condition(wmo: weatherCode)
+    }
 }
 
 struct Forecast: Codable {
@@ -48,14 +55,20 @@ struct Forecast: Codable {
     var hourly: [HourPoint]
     var daily: [DayPoint]
 
-    var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+    var timeZone: TimeZone {
+        TimeZone(identifier: timeZoneID) ?? .current
+    }
 
     /// Conditions at `date`, blended between the two nearest hours.
     /// Within the first hour after the forecast was fetched the observed current conditions are used.
     func conditions(at date: Date) -> HourPoint {
-        if abs(date.timeIntervalSince(current.time)) < 20 * 60 || hourly.isEmpty { return current }
+        if abs(date.timeIntervalSince(current.time)) < 20 * 60 || hourly.isEmpty {
+            return current
+        }
         guard let after = hourly.firstIndex(where: { $0.time >= date }) else { return hourly[hourly.count - 1] }
-        if after == 0 { return hourly[0] }
+        if after == 0 {
+            return hourly[0]
+        }
         let a = hourly[after - 1]
         let b = hourly[after]
         let span = b.time.timeIntervalSince(a.time)
@@ -66,7 +79,7 @@ struct Forecast: Codable {
     /// The hourly points from `start` for `count` hours.
     func hours(from start: Date, count: Int) -> [HourPoint] {
         let first = hourly.firstIndex(where: { $0.time > start.addingTimeInterval(-3600) }) ?? hourly.count
-        return Array(hourly[first..<min(hourly.count, first + count)])
+        return Array(hourly[first ..< min(hourly.count, first + count)])
     }
 
     func day(containing date: Date) -> DayPoint? {
@@ -77,7 +90,7 @@ struct Forecast: Codable {
 
     /// Temperature change from the same time yesterday, when the forecast includes yesterday.
     func changeSinceYesterday(at date: Date) -> Double? {
-        let yesterday = date.addingTimeInterval(-86_400)
+        let yesterday = date.addingTimeInterval(-86400)
         guard let first = hourly.first, first.time <= yesterday else { return nil }
         return conditions(at: date).temperature - conditions(at: yesterday).temperature
     }
@@ -85,11 +98,17 @@ struct Forecast: Codable {
 
 extension HourPoint {
     static func blend(_ a: HourPoint, _ b: HourPoint, t: Double, time: Date) -> HourPoint {
-        func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+        func mix(_ x: Double, _ y: Double) -> Double {
+            x + (y - x) * t
+        }
         func mixAngle(_ x: Double, _ y: Double) -> Double {
             var delta = (y - x).truncatingRemainder(dividingBy: 360)
-            if delta > 180 { delta -= 360 }
-            if delta < -180 { delta += 360 }
+            if delta > 180 {
+                delta -= 360
+            }
+            if delta < -180 {
+                delta += 360
+            }
             return (x + delta * t + 360).truncatingRemainder(dividingBy: 360)
         }
         let nearest = t < 0.5 ? a : b

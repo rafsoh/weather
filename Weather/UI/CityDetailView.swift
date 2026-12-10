@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// One city in full: its sky behind everything, then the reading, the next two days, ten days and the details.

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 import UIKit
 
@@ -62,9 +65,13 @@ enum TemperatureColor {
 
     static func rgb(celsius: Double) -> SIMD3<Float> {
         guard let first = stops.first, let last = stops.last else { return .zero }
-        if celsius <= first.celsius { return first.rgb }
-        if celsius >= last.celsius { return last.rgb }
-        for index in 1..<stops.count where celsius <= stops[index].celsius {
+        if celsius <= first.celsius {
+            return first.rgb
+        }
+        if celsius >= last.celsius {
+            return last.rgb
+        }
+        for index in 1 ..< stops.count where celsius <= stops[index].celsius {
             let a = stops[index - 1]
             let b = stops[index]
             let t = Float((celsius - a.celsius) / (b.celsius - a.celsius))
@@ -73,11 +80,13 @@ enum TemperatureColor {
         return last.rgb
     }
 
-    static func color(celsius: Double) -> Color { Color(rgb(celsius: celsius)) }
+    static func color(celsius: Double) -> Color {
+        Color(rgb(celsius: celsius))
+    }
 
     static func gradient(from low: Double, to high: Double) -> LinearGradient {
         let steps = 6
-        let colors = (0...steps).map { step in
+        let colors = (0 ... steps).map { step in
             color(celsius: low + (high - low) * Double(step) / Double(steps))
         }
         return LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Low-precision solar and lunar positions. Accurate to well under a degree for the sun,
@@ -15,7 +18,7 @@ enum Astronomy {
     private static let rad = Double.pi / 180
 
     static func julianDay(_ date: Date) -> Double {
-        date.timeIntervalSince1970 / 86_400 + 2_440_587.5
+        date.timeIntervalSince1970 / 86400 + 2_440_587.5
     }
 
     static func sun(at date: Date, latitude: Double, longitude: Double) -> Position {
@@ -54,7 +57,9 @@ enum Astronomy {
     private static func position(rightAscension: Double, declination: Double, n: Double, latitude: Double, longitude: Double) -> Position {
         let sidereal = normalize(280.460_618_37 + 360.985_647_366_29 * n + longitude)
         var hourAngle = normalize(sidereal - rightAscension / rad)
-        if hourAngle > 180 { hourAngle -= 360 }
+        if hourAngle > 180 {
+            hourAngle -= 360
+        }
         let h = hourAngle * rad
         let lat = latitude * rad
         let altitude = asin(sin(lat) * sin(declination) + cos(lat) * cos(declination) * cos(h))
@@ -78,13 +83,17 @@ extension Astronomy {
         let step: TimeInterval = 600
         var previous = sun(at: dayStart, latitude: latitude, longitude: longitude).altitude
         var time = dayStart
-        while time < dayStart.addingTimeInterval(86_400) {
+        while time < dayStart.addingTimeInterval(86400) {
             let next = time.addingTimeInterval(step)
             let altitude = sun(at: next, latitude: latitude, longitude: longitude).altitude
             if (previous - threshold) * (altitude - threshold) < 0 {
                 let fraction = (threshold - previous) / (altitude - previous)
                 let crossing = time.addingTimeInterval(step * fraction)
-                if altitude > previous { rise = rise ?? crossing } else { set = set ?? crossing }
+                if altitude > previous {
+                    rise = rise ?? crossing
+                } else {
+                    set = set ?? crossing
+                }
             }
             previous = altitude
             time = next

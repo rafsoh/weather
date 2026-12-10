@@ -1,6 +1,10 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Writes the one-line forecast under each city, for example "Rain until 2 AM, then clearing."
+@MainActor
 enum Summary {
     static func line(for forecast: Forecast, at date: Date, unit: TemperatureUnit) -> String {
         let now = forecast.conditions(at: date)
@@ -11,9 +15,15 @@ enum Summary {
             point.precipitation >= 0.1 || (point.condition.isPrecipitation && point.precipitationProbability >= 40)
         }
         func kind(_ point: HourPoint) -> String {
-            if point.condition == .thunderstorm { return "Storms" }
-            if point.condition.isSnow || point.snowfall > point.precipitation * 0.5 && point.snowfall > 0 { return "Snow" }
-            if point.condition == .drizzle { return "Drizzle" }
+            if point.condition == .thunderstorm {
+                return "Storms"
+            }
+            if point.condition.isSnow || point.snowfall > point.precipitation * 0.5 && point.snowfall > 0 {
+                return "Snow"
+            }
+            if point.condition == .drizzle {
+                return "Drizzle"
+            }
             return "Rain"
         }
 
@@ -27,13 +37,13 @@ enum Summary {
             let chance = Int(wet.precipitationProbability.rounded())
             return "\(kind(wet)) from \(LocalTime.hour(wet.time, in: tz))\(chance >= 30 ? ", \(chance)% chance" : "")."
         }
-        if now.condition == .fog || now.visibility < 1_000 {
-            if let clear = ahead.first(where: { $0.visibility > 3_000 && $0.condition != .fog }) {
+        if now.condition == .fog || now.visibility < 1000 {
+            if let clear = ahead.first(where: { $0.visibility > 3000 && $0.condition != .fog }) {
                 return "Fog lifting around \(LocalTime.hour(clear.time, in: tz))."
             }
             return "Fog hanging around."
         }
-        if let fog = ahead.first(where: { $0.condition == .fog || $0.visibility < 1_000 }) {
+        if let fog = ahead.first(where: { $0.condition == .fog || $0.visibility < 1000 }) {
             return "\(now.condition.label). Fog rolls in around \(LocalTime.hour(fog.time, in: tz))."
         }
         if now.windGusts > 55 {
@@ -44,8 +54,12 @@ enum Summary {
         }
         if let last = ahead.last {
             let change = last.temperature - now.temperature
-            if change <= -5 { return "\(now.condition.label), cooling to \(unit.format(last.temperature)) by \(LocalTime.hour(last.time, in: tz))." }
-            if change >= 5 { return "\(now.condition.label), warming to \(unit.format(last.temperature)) by \(LocalTime.hour(last.time, in: tz))." }
+            if change <= -5 {
+                return "\(now.condition.label), cooling to \(unit.format(last.temperature)) by \(LocalTime.hour(last.time, in: tz))."
+            }
+            if change >= 5 {
+                return "\(now.condition.label), warming to \(unit.format(last.temperature)) by \(LocalTime.hour(last.time, in: tz))."
+            }
         }
         return "\(now.condition.label) and dry."
     }
@@ -63,12 +77,15 @@ enum Summary {
     }
 }
 
+@MainActor
 enum LocalTime {
     private static var cache: [String: DateFormatter] = [:]
 
     private static func formatter(_ template: String, _ tz: TimeZone) -> DateFormatter {
         let key = template + tz.identifier
-        if let cached = cache[key] { return cached }
+        if let cached = cache[key] {
+            return cached
+        }
         let formatter = DateFormatter()
         formatter.locale = .current
         formatter.timeZone = tz
@@ -78,34 +95,44 @@ enum LocalTime {
     }
 
     /// "4 PM" or "16".
-    static func hour(_ date: Date, in tz: TimeZone) -> String { formatter("j", tz).string(from: date) }
+    static func hour(_ date: Date, in tz: TimeZone) -> String {
+        formatter("j", tz).string(from: date)
+    }
 
     /// "4:10 PM" or "16:10".
-    static func time(_ date: Date, in tz: TimeZone) -> String { formatter("jmm", tz).string(from: date) }
+    static func time(_ date: Date, in tz: TimeZone) -> String {
+        formatter("jmm", tz).string(from: date)
+    }
 
     /// "Thu".
-    static func weekday(_ date: Date, in tz: TimeZone) -> String { formatter("EEE", tz).string(from: date) }
+    static func weekday(_ date: Date, in tz: TimeZone) -> String {
+        formatter("EEE", tz).string(from: date)
+    }
 
     /// "Thursday, 10 December".
-    static func day(_ date: Date, in tz: TimeZone) -> String { formatter("EEEEdMMMM", tz).string(from: date) }
+    static func day(_ date: Date, in tz: TimeZone) -> String {
+        formatter("EEEEdMMMM", tz).string(from: date)
+    }
 
-    static func hourOfDay(_ date: Date, in tz: TimeZone) -> Int {
+    nonisolated static func hourOfDay(_ date: Date, in tz: TimeZone) -> Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = tz
         return calendar.component(.hour, from: date)
     }
 
-    static func isSameDay(_ a: Date, _ b: Date, in tz: TimeZone) -> Bool {
+    nonisolated static func isSameDay(_ a: Date, _ b: Date, in tz: TimeZone) -> Bool {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = tz
         return calendar.isDate(a, inSameDayAs: b)
     }
 
     /// "+8h", "−3h" or "same time", relative to the device's own time zone.
-    static func offsetLabel(for tz: TimeZone, at date: Date) -> String {
+    nonisolated static func offsetLabel(for tz: TimeZone, at date: Date) -> String {
         let difference = tz.secondsFromGMT(for: date) - TimeZone.current.secondsFromGMT(for: date)
-        if difference == 0 { return "Same time" }
-        let hours = Double(difference) / 3_600
+        if difference == 0 {
+            return "Same time"
+        }
+        let hours = Double(difference) / 3600
         let text = hours == hours.rounded() ? "\(Int(abs(hours)))" : String(format: "%.1f", abs(hours))
         return hours > 0 ? "+\(text)h" : "−\(text)h"
     }

@@ -1,4 +1,4 @@
-name: iOS build
+name: Screenshots
 
 # Compiles Horizon for the simulator and takes screenshots of the demo layouts.
 # On a pull request from this repository the screenshots are pushed to the ci-screenshots
@@ -16,15 +16,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build and screenshot
     if: github.repository == 'rafsoh/weather'
-    # The same Xcode image Dime and Sheets use. macOS runners are free for public repositories.
-    runs-on: xcode-27
+    # GitHub-hosted, the same image as CI and TestFlight.
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: write

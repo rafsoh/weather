@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Forecasts and place search from Open-Meteo (open-meteo.com). Free, no API key.
@@ -47,8 +50,12 @@ enum WeatherService {
             URLQueryItem(name: "wind_speed_unit", value: "kmh"),
         ]
         let data = try await fetch(components.url!)
-        let response = try JSONDecoder().decode(OMForecast.self, from: data)
-        return response.forecast()
+        return try decodeForecast(data)
+    }
+
+    /// Reads an Open-Meteo forecast response requested with `timeformat=unixtime`.
+    static func decodeForecast(_ data: Data) throws -> Forecast {
+        try JSONDecoder().decode(OMForecast.self, from: data).forecast()
     }
 
     static func search(_ query: String) async throws -> [City] {
@@ -64,7 +71,7 @@ enum WeatherService {
         let data = try await fetch(components.url!)
         let response = try JSONDecoder().decode(OMSearch.self, from: data)
         return (response.results ?? []).map { place in
-            let region = [place.admin1, place.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            let region = [place.admin1, place.country].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
             return City(
                 name: place.name,
                 region: region,
@@ -79,7 +86,7 @@ enum WeatherService {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+        if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
             throw ServiceError.badResponse(http.statusCode)
         }
         return data
@@ -144,11 +151,15 @@ private struct OMValues: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func list(_ key: CodingKeys) -> [Double?] {
-            if let values = try? container.decode([Double?].self, forKey: key) { return values }
-            if let value = try? container.decode(Double.self, forKey: key) { return [value] }
+            if let values = try? container.decode([Double?].self, forKey: key) {
+                return values
+            }
+            if let value = try? container.decode(Double.self, forKey: key) {
+                return [value]
+            }
             return []
         }
-        time = list(.time).compactMap { $0 }
+        time = list(.time).compactMap(\.self)
         temperature = list(.temperature)
         apparentTemperature = list(.apparentTemperature)
         humidity = list(.humidity)
@@ -183,7 +194,7 @@ private struct OMValues: Decodable {
                 snowfall: value(snowfall),
                 weatherCode: Int(value(weatherCode)),
                 cloudCover: value(cloudCover),
-                visibility: value(visibility, 20_000),
+                visibility: value(visibility, 20000),
                 windSpeed: value(windSpeed),
                 windDirection: value(windDirection),
                 windGusts: value(windGusts),
@@ -222,7 +233,9 @@ private struct OMDaily: Decodable {
 
     var points: [DayPoint] {
         time.indices.map { index in
-            func value(_ values: [Double?]) -> Double? { index < values.count ? values[index] : nil }
+            func value(_ values: [Double?]) -> Double? {
+                index < values.count ? values[index] : nil
+            }
             return DayPoint(
                 date: Date(timeIntervalSince1970: time[index]),
                 weatherCode: Int(value(weatherCode) ?? 2),
@@ -252,19 +265,45 @@ private struct OMForecast: Decodable {
         // Start from the hourly forecast at the observation time, then take every value the current block has.
         var now = hours.isEmpty ? HourPoint.blank : base.conditions(at: observedAt)
         now.time = observedAt
-        func take(_ values: [Double?]) -> Double? { values.first ?? nil }
-        if let v = take(current.temperature) { now.temperature = v }
-        if let v = take(current.apparentTemperature) { now.apparentTemperature = v }
-        if let v = take(current.humidity) { now.humidity = v }
-        if let v = take(current.precipitation) { now.precipitation = v }
-        if let v = take(current.snowfall) { now.snowfall = v }
-        if let v = take(current.weatherCode) { now.weatherCode = Int(v) }
-        if let v = take(current.cloudCover) { now.cloudCover = v }
-        if let v = take(current.windSpeed) { now.windSpeed = v }
-        if let v = take(current.windDirection) { now.windDirection = v }
-        if let v = take(current.windGusts) { now.windGusts = v }
-        if let v = take(current.pressure) { now.pressure = v }
-        if let v = take(current.isDay) { now.isDay = v > 0.5 }
+        func take(_ values: [Double?]) -> Double? {
+            values.first ?? nil
+        }
+        if let v = take(current.temperature) {
+            now.temperature = v
+        }
+        if let v = take(current.apparentTemperature) {
+            now.apparentTemperature = v
+        }
+        if let v = take(current.humidity) {
+            now.humidity = v
+        }
+        if let v = take(current.precipitation) {
+            now.precipitation = v
+        }
+        if let v = take(current.snowfall) {
+            now.snowfall = v
+        }
+        if let v = take(current.weatherCode) {
+            now.weatherCode = Int(v)
+        }
+        if let v = take(current.cloudCover) {
+            now.cloudCover = v
+        }
+        if let v = take(current.windSpeed) {
+            now.windSpeed = v
+        }
+        if let v = take(current.windDirection) {
+            now.windDirection = v
+        }
+        if let v = take(current.windGusts) {
+            now.windGusts = v
+        }
+        if let v = take(current.pressure) {
+            now.pressure = v
+        }
+        if let v = take(current.isDay) {
+            now.isDay = v > 0.5
+        }
         base.current = now
         return base
     }
@@ -274,6 +313,6 @@ extension HourPoint {
     static let blank = HourPoint(
         time: Date(), temperature: 0, apparentTemperature: 0, humidity: 0, dewPoint: 0,
         precipitationProbability: 0, precipitation: 0, snowfall: 0, weatherCode: 0, cloudCover: 0,
-        visibility: 20_000, windSpeed: 0, windDirection: 0, windGusts: 0, pressure: 1013, uvIndex: 0, isDay: true
+        visibility: 20000, windSpeed: 0, windDirection: 0, windGusts: 0, pressure: 1013, uvIndex: 0, isDay: true
     )
 }

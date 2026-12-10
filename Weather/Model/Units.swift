@@ -1,16 +1,23 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 enum TemperatureUnit: String, CaseIterable, Identifiable {
     case celsius
     case fahrenheit
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     static var localeDefault: TemperatureUnit {
         Locale.current.measurementSystem == .us ? .fahrenheit : .celsius
     }
 
-    var title: String { self == .celsius ? "Celsius" : "Fahrenheit" }
+    var title: String {
+        self == .celsius ? "Celsius" : "Fahrenheit"
+    }
 
     func value(_ celsius: Double) -> Double {
         self == .celsius ? celsius : celsius * 9 / 5 + 32
@@ -25,7 +32,9 @@ enum TemperatureUnit: String, CaseIterable, Identifiable {
     func formatDelta(_ celsiusDelta: Double) -> String {
         let delta = self == .celsius ? celsiusDelta : celsiusDelta * 9 / 5
         let rounded = Int(delta.rounded())
-        if rounded == 0 { return "±0°" }
+        if rounded == 0 {
+            return "±0°"
+        }
         return rounded > 0 ? "+\(rounded)°" : "−\(abs(rounded))°"
     }
 
@@ -35,14 +44,16 @@ enum TemperatureUnit: String, CaseIterable, Identifiable {
 
     func formatDistance(_ metres: Double) -> String {
         if self == .celsius {
-            return metres >= 10_000 ? "\(Int((metres / 1000).rounded())) km" : String(format: "%.1f km", metres / 1000)
+            return metres >= 10000 ? "\(Int((metres / 1000).rounded())) km" : String(format: "%.1f km", metres / 1000)
         }
         let miles = metres / 1609.34
         return miles >= 10 ? "\(Int(miles.rounded())) mi" : String(format: "%.1f mi", miles)
     }
 
     func formatPrecipitation(_ mm: Double) -> String {
-        if self == .celsius { return mm < 10 ? String(format: "%.1f mm", mm) : "\(Int(mm.rounded())) mm" }
+        if self == .celsius {
+            return mm < 10 ? String(format: "%.1f mm", mm) : "\(Int(mm.rounded())) mm"
+        }
         return String(format: "%.2f in", mm / 25.4)
     }
 }

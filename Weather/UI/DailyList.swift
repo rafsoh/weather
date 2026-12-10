@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// Ten days, each with its range drawn on one shared scale so warm and cold days read at a glance.
@@ -8,7 +11,7 @@ struct DailyList: View {
 
     var body: some View {
         let tz = forecast.timeZone
-        let days = forecast.daily.filter { $0.date.addingTimeInterval(86_400) > moment }.prefix(10)
+        let days = forecast.daily.filter { $0.date.addingTimeInterval(86400) > moment }.prefix(10)
         let low = days.map(\.low).min() ?? 0
         let high = days.map(\.high).max() ?? 1
         let current = forecast.conditions(at: moment).temperature

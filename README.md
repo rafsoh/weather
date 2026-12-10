@@ -1,6 +1,8 @@
 # Horizon
 
-A free, open-source weather app for iPhone. Every city you save is a band of its own live sky, painted from the real position of the sun and moon and the current weather there. Built with SwiftUI and Metal.
+[![CI](https://github.com/rafsoh/weather/actions/workflows/ci.yml/badge.svg)](https://github.com/rafsoh/weather/actions/workflows/ci.yml)
+
+A free, open-source weather app for iPhone and iPad. Every city you save is a band of its own live sky, painted from the real position of the sun and moon and the current weather there. Built with SwiftUI and Metal. On the home screen the name is Horizon.
 
 ## The idea
 
@@ -28,9 +30,15 @@ A free, open-source weather app for iPhone. Every city you save is a band of its
 
 Forecasts and place search come from [Open-Meteo](https://open-meteo.com), which is free and needs no API key. The data is CC BY 4.0 and the app credits it on the forecast screen.
 
-## Build
+## Requirements
 
-The Xcode project is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen), the same setup as [Sheets](https://github.com/rafsoh/sheets).
+- Xcode 26 with the iOS 26 SDK
+- Swift 6, strict concurrency, warnings treated as errors
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49 or newer
+
+`Weather.xcodeproj` is generated from `project.yml` and is not committed, the same as [Sheets](https://github.com/rafsoh/sheets). CI, screenshots and TestFlight all run `xcodegen generate` first. There are no third-party dependencies. The bundled Allo font is under the SIL Open Font License (see `Weather/Resources/Fonts/Allo-OFL.txt`).
+
+## Build and test
 
 ```sh
 brew install xcodegen
@@ -38,7 +46,21 @@ xcodegen generate
 open Weather.xcodeproj
 ```
 
-Requires Xcode with the iOS 26 SDK. To run on a device, set your own `DEVELOPMENT_TEAM` and bundle identifier in `project.yml`.
+From the command line, on an iOS Simulator, without code signing:
+
+```bash
+xcodebuild test \
+  -project Weather.xcodeproj \
+  -scheme Weather \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+SwiftFormat 0.64 checks the sources in CI:
+
+```bash
+swiftformat --lint --config .swiftformat Weather WeatherTests
+```
 
 ### Demo mode
 
@@ -52,8 +74,40 @@ Launch arguments load ten sample cities with believable weather, without the net
 | `-demoSelected 2` | Open this band. |
 | `-demoDetail 1` | Open the full forecast for the selected city. |
 
-CI builds every pull request and posts screenshots of these layouts on it.
+The Screenshots workflow builds every pull request and posts these layouts on it.
+
+## Data
+
+Forecasts and place search come from [Open-Meteo](https://open-meteo.com/), which needs no API key. Its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the app credits Open-Meteo on the forecast screen and in the city list. Demo mode never touches the network.
+
+## TestFlight
+
+Pushes to `main` that change the app, and manual runs of the TestFlight workflow, archive Weather and upload it to App Store Connect app `6845756138` (`com.rafaelsoh.weather`, team `5UNNTHMF44`). Pull requests do not upload. The workflow is limited to `github.repository == 'rafsoh/weather'`, so a fork never receives the signing secrets.
+
+The runner is a GitHub-hosted `macos-26` machine. It selects the newest stable Xcode on that image. App Store Connect currently accepts the iOS 26 SDK (Xcode 26 or later). The iOS 27 SDK is not required until April 2027.
+
+The uploaded build number is one higher than the newest TestFlight build for that marketing version, and one higher than `CURRENT_PROJECT_VERSION` when the version is unchanged. The project stays at marketing version `1.0` and build `1`. The chosen number is passed to `xcodebuild` and is not committed.
+
+Signing uses the App Store Connect API key with `-allowProvisioningUpdates`. `ITSAppUsesNonExemptEncryption` is `false`, so the upload does not stop to ask about export compliance.
+
+Repository secrets:
+
+| Secret | Required | What it is |
+| --- | --- | --- |
+| `ASC_KEY_ID` | yes | App Store Connect API key id |
+| `ASC_ISSUER_ID` | yes | Issuer UUID |
+| `ASC_KEY_P8` | yes | PEM text of the `.p8` key, including `-----BEGIN PRIVATE KEY-----` |
+| `DEV_CERT_P12_BASE64` | optional | Base64 of the Apple Development `.p12` |
+| `DEV_CERT_PASSWORD` | optional | Password for that `.p12` |
+
+`DEV_CERT_P12_BASE64` and `DEV_CERT_PASSWORD` are used only together. If either one is missing, the job warns and continues with automatic signing, which may create an "Apple Development: Created via API" certificate on team `5UNNTHMF44`. Set both when you want the runner to reuse the existing development certificate instead. The values are never printed.
 
 ## License
 
-[GPL-3.0](LICENSE). The bundled Allo font is under the SIL Open Font License (see `Weather/Resources/Fonts/Allo-OFL.txt`).
+Weather is free software under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-or-later). You can run, study, share, and change it. If you distribute a modified version, you share that version's source under the same license.
+
+Copyright (C) 2026 Rafael Soh.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).

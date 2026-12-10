@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 struct City: Identifiable, Codable, Hashable {
@@ -28,7 +31,9 @@ struct City: Identifiable, Codable, Hashable {
         self.isCurrentLocation = isCurrentLocation
     }
 
-    var timeZone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
+    var timeZone: TimeZone {
+        TimeZone(identifier: timeZoneID) ?? .current
+    }
 
     /// True when another saved city is within a few kilometres, so a search result is not added twice.
     func isNear(_ other: City) -> Bool {

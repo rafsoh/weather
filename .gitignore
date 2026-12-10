@@ -1,19 +1,41 @@
+# macOS
 .DS_Store
-build/
-DerivedData/
-*.xcuserstate
+
+# Xcode. Weather.xcodeproj is generated from project.yml with XcodeGen, like Sheets.
+Weather.xcodeproj/
 xcuserdata/
-Weather.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+*.xcuserstate
 *.xcuserdatad
-*.xcworkspace/xcuserdata/
-.build/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
 *.ipa
-*.xcarchive
 *.dSYM.zip
+*.dSYM
+DerivedData/
+build/
+*.xcarchive
+
+# Swift Package Manager (this app has no package dependencies)
+.build/
+.swiftpm/
+Package.resolved
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets and local env
+.env
+.env.*
 *.p8
 *.p12
 *.mobileprovision
-.env
-.env.*
-scripts/appstore-screenshots/out/
-Weather.xcodeproj/
+*.cer
+
+# Test results
+*.xcresult
+
+# Screenshot output
+screenshots/

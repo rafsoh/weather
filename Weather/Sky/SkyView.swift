@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// A live, animated sky for one city. The shader runs every frame through a TimelineView.
@@ -10,7 +13,7 @@ struct SkyView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !isAnimating || reduceMotion)) { context in
-            let time: Float = reduceMotion ? 0 : Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600))
+            let time: Float = reduceMotion ? 0 : Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
             let sky = state
             Rectangle()
                 .fill(.black)

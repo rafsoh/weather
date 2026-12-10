@@ -1,5 +1,9 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import CoreLocation
 import Foundation
+import MapKit
 import Observation
 
 /// Finds the device's location once per launch (and when asked), then names it.
@@ -9,7 +13,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     static let shared = LocationProvider()
 
     @ObservationIgnored private let manager = CLLocationManager()
-    @ObservationIgnored private let geocoder = CLGeocoder()
     @ObservationIgnored private var lastResolved: CLLocation?
 
     /// The permission as last reported, so views update when it changes.
@@ -24,7 +27,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         authorization = manager.authorizationStatus
     }
 
-    var isDenied: Bool { authorization == .denied || authorization == .restricted }
+    var isDenied: Bool {
+        authorization == .denied || authorization == .restricted
+    }
 
     func request() {
         authorization = manager.authorizationStatus
@@ -45,7 +50,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             self.authorization = self.manager.authorizationStatus
             switch self.authorization {
             case .authorizedWhenInUse, .authorizedAlways:
-                if self.isLocating || CityStore.shared.usesCurrentLocation { self.manager.requestLocation() }
+                if self.isLocating || CityStore.shared.usesCurrentLocation {
+                    self.manager.requestLocation()
+                }
             case .denied, .restricted:
                 self.isLocating = false
             default:
@@ -55,8 +62,10 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else { return }
-        Task { @MainActor in await self.resolve(location) }
+        guard let coordinate = locations.last?.coordinate else { return }
+        Task { @MainActor in
+            await self.resolve(CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -65,17 +74,25 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     private func resolve(_ location: CLLocation) async {
         defer { isLocating = false }
-        if let lastResolved, lastResolved.distance(from: location) < 1_000, CityStore.shared.cities.contains(where: \.isCurrentLocation) { return }
+        if let lastResolved, lastResolved.distance(from: location) < 1000, CityStore.shared.cities.contains(where: \.isCurrentLocation) {
+            return
+        }
         lastResolved = location
-        let placemark = try? await geocoder.reverseGeocodeLocation(location).first
-        let name = placemark?.locality ?? placemark?.subAdministrativeArea ?? placemark?.name ?? "Current Location"
-        let region = [placemark?.administrativeArea, placemark?.country].compactMap { $0 }.joined(separator: ", ")
+        var name = "Current Location"
+        var region = ""
+        var timeZoneID: String?
+        if let request = MKReverseGeocodingRequest(location: location),
+           let item = try? await request.mapItems.first {
+            name = item.addressRepresentations?.cityName ?? item.name ?? name
+            region = item.addressRepresentations?.regionName ?? ""
+            timeZoneID = item.timeZone?.identifier
+        }
         CityStore.shared.updateCurrentLocation(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             name: name,
             region: region,
-            timeZoneID: placemark?.timeZone?.identifier
+            timeZoneID: timeZoneID
         )
     }
 }

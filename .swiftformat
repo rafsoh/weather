@@ -1,0 +1,22 @@
+# Matched to SwiftFormat 0.64, which CI runs on the GitHub-hosted macOS image.
+--swiftversion 6.0
+--indent 4
+--indentcase false
+--allman false
+--commas inline
+--semicolons never
+--trimwhitespace always
+--voidtype void
+--ifdef no-indent
+--self init-only
+--importgrouping testable-bottom
+--wraparguments before-first
+--wrapparameters before-first
+--wrapcollections before-first
+--closingparen balanced
+--patternlet inline
+--ranges spaced
+--hexliteralcase uppercase
+--stripunusedargs closure-only
+--organizetypes struct,enum,class,extension,actor
+--disable redundantSelf,trailingCommas,wrapMultilineStatementBraces

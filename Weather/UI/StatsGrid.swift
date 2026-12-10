@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// The details, each tile written as an answer rather than a raw number.
@@ -58,50 +61,60 @@ struct StatsGrid: View {
         let ahead = forecast.hourly.filter { $0.time > moment && $0.precipitation >= 0.2 }
         guard let next = ahead.first else { return "None expected in the next week." }
         let tz = forecast.timeZone
-        if LocalTime.isSameDay(next.time, moment, in: tz) { return "Next around \(LocalTime.hour(next.time, in: tz))." }
+        if LocalTime.isSameDay(next.time, moment, in: tz) {
+            return "Next around \(LocalTime.hour(next.time, in: tz))."
+        }
         return "Next on \(LocalTime.weekday(next.time, in: tz)) around \(LocalTime.hour(next.time, in: tz))."
     }
 
     private func feelsCaption(_ point: HourPoint) -> String {
         let difference = point.apparentTemperature - point.temperature
-        if difference <= -2 { return point.windSpeed > 15 ? "Wind makes it feel colder." : "Feels colder than it is." }
-        if difference >= 2 { return point.humidity > 60 ? "Humidity makes it feel warmer." : "Feels warmer than it is." }
+        if difference <= -2 {
+            return point.windSpeed > 15 ? "Wind makes it feel colder." : "Feels colder than it is."
+        }
+        if difference >= 2 {
+            return point.humidity > 60 ? "Humidity makes it feel warmer." : "Feels warmer than it is."
+        }
         return "Close to the actual temperature."
     }
 
     private func dewCaption(_ dew: Double) -> String {
         switch dew {
-        case ..<10: return "Dry and comfortable."
-        case ..<16: return "Comfortable."
-        case ..<20: return "A little sticky."
-        default: return "Muggy."
+        case ..<10: "Dry and comfortable."
+        case ..<16: "Comfortable."
+        case ..<20: "A little sticky."
+        default: "Muggy."
         }
     }
 
     private func uvLabel(_ uv: Double) -> String {
         switch uv {
-        case ..<3: return "Low for the rest of the day."
-        case ..<6: return "Moderate. Shade at midday."
-        case ..<8: return "High. Sunscreen recommended."
-        case ..<11: return "Very high. Limit midday sun."
-        default: return "Extreme. Avoid the midday sun."
+        case ..<3: "Low for the rest of the day."
+        case ..<6: "Moderate. Shade at midday."
+        case ..<8: "High. Sunscreen recommended."
+        case ..<11: "Very high. Limit midday sun."
+        default: "Extreme. Avoid the midday sun."
         }
     }
 
     private func visibilityCaption(_ metres: Double) -> String {
         switch metres {
-        case ..<1_000: return "Fog. Take care on the roads."
-        case ..<5_000: return "Hazy."
-        case ..<10_000: return "Fairly clear."
-        default: return "Perfectly clear."
+        case ..<1000: "Fog. Take care on the roads."
+        case ..<5000: "Hazy."
+        case ..<10000: "Fairly clear."
+        default: "Perfectly clear."
         }
     }
 
     private func pressureCaption(_ point: HourPoint) -> String {
-        let earlier = forecast.conditions(at: moment.addingTimeInterval(-3 * 3_600)).pressure
+        let earlier = forecast.conditions(at: moment.addingTimeInterval(-3 * 3600)).pressure
         let change = point.pressure - earlier
-        if change > 1 { return "Rising. Settling weather." }
-        if change < -1 { return "Falling. Change on the way." }
+        if change > 1 {
+            return "Rising. Settling weather."
+        }
+        if change < -1 {
+            return "Falling. Change on the way."
+        }
         return "Steady."
     }
 }
@@ -155,7 +168,7 @@ struct WindDial: View {
     var body: some View {
         ZStack {
             Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 1)
-            ForEach(0..<4) { index in
+            ForEach(0 ..< 4) { index in
                 Capsule()
                     .fill(.primary.opacity(0.4))
                     .frame(width: 1.5, height: 5)
@@ -239,8 +252,12 @@ struct SunTile: View {
         guard let rise, let set else { return "The sun stays on one side of the horizon today." }
         let minutes = Int(set.timeIntervalSince(rise) / 60)
         let base = "\(minutes / 60) h \(minutes % 60) min of daylight"
-        if moment < rise { return base + "." }
-        if moment > set { return base + ". The sun has set." }
+        if moment < rise {
+            return base + "."
+        }
+        if moment > set {
+            return base + ". The sun has set."
+        }
         let left = Int(set.timeIntervalSince(moment) / 60)
         return base + ", \(left / 60) h \(left % 60) min left."
     }
@@ -256,10 +273,14 @@ struct SunArc: View {
             func arc(from: Double, to: Double) -> Path {
                 var path = Path()
                 let steps = 48
-                for step in 0...steps {
+                for step in 0 ... steps {
                     let angle = from + (to - from) * Double(step) / Double(steps)
                     let point = CGPoint(x: center.x + CGFloat(cos(angle)) * radius, y: center.y - CGFloat(sin(angle)) * radius)
-                    if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    if step == 0 {
+                        path.move(to: point)
+                    } else {
+                        path.addLine(to: point)
+                    }
                 }
                 return path
             }

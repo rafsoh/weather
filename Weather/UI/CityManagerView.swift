@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 import UIKit
 
@@ -21,13 +24,15 @@ struct CityManagerView: View {
                         Toggle(isOn: $store.usesCurrentLocation) {
                             Label("Current location", systemImage: "location.fill")
                         }
-                        if store.usesCurrentLocation && LocationProvider.shared.isDenied {
+                        if store.usesCurrentLocation, LocationProvider.shared.isDenied {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Location access is off for Horizon. Turn it on in Settings to see the sky where you are.")
                                     .font(.allo(13, .medium, relativeTo: .footnote))
                                     .foregroundStyle(.secondary)
                                 Button("Open Settings") {
-                                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                                        openURL(url)
+                                    }
                                 }
                                 .font(.allo(15, .semibold))
                             }
@@ -53,7 +58,9 @@ struct CityManagerView: View {
                             store.move(fromOffsets: source, toOffset: max(destination, store.cities.first?.isCurrentLocation == true ? 1 : 0))
                         }
                         .onDelete { offsets in
-                            for index in offsets { store.remove(store.cities[index].id) }
+                            for index in offsets {
+                                store.remove(store.cities[index].id)
+                            }
                         }
                     }
 
@@ -72,8 +79,10 @@ struct CityManagerView: View {
                     }
                 } else {
                     Section {
-                        if searching && results.isEmpty {
-                            HStack { ProgressView(); Text("Searching…").foregroundStyle(.secondary) }
+                        if searching, results.isEmpty {
+                            HStack { ProgressView()
+                                Text("Searching…").foregroundStyle(.secondary)
+                            }
                         } else if searchFailed {
                             Text("Couldn't reach the search service. Check your connection.")
                                 .foregroundStyle(.secondary)
@@ -133,7 +142,9 @@ struct CityManagerView: View {
             results = found
             searchFailed = false
         } catch {
-            if !Task.isCancelled { searchFailed = true }
+            if !Task.isCancelled {
+                searchFailed = true
+            }
         }
         searching = false
     }
@@ -152,7 +163,9 @@ private struct CityRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    if city.isCurrentLocation { Image(systemName: "location.fill").font(.system(size: 11)) }
+                    if city.isCurrentLocation {
+                        Image(systemName: "location.fill").font(.system(size: 11))
+                    }
                     Text(city.name).font(.allo(17, .medium))
                 }
                 Text("\(LocalTime.time(now, in: city.timeZone)) · \(city.region)")

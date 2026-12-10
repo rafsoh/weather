@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import Foundation
 
 /// Weather conditions grouped from the WMO codes that Open-Meteo returns.
@@ -57,7 +60,9 @@ enum Condition: String, Codable, CaseIterable {
         }
     }
 
-    var isSnow: Bool { self == .snow || self == .heavySnow }
+    var isSnow: Bool {
+        self == .snow || self == .heavySnow
+    }
 
     /// An SF Symbol for small places such as the hourly strip and the 10-day list.
     func symbol(isDay: Bool) -> String {

@@ -4,25 +4,46 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: en
+  xcodeVersion: "26.0"
 settings:
   base:
     DEVELOPMENT_TEAM: 5UNNTHMF44
     CODE_SIGN_STYLE: Automatic
-    SWIFT_VERSION: "5.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+configs:
+  Debug: debug
+  Release: release
 targets:
   Weather:
     type: application
     platform: iOS
+    deploymentTarget: "26.0"
     sources:
       - path: Weather
+        excludes:
+          - Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rafaelsoh.weather
-        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_NAME: Weather
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 5UNNTHMF44
+        SUPPORTS_MACCATALYST: NO
         MTL_FAST_MATH: YES
     info:
       path: Weather/Info.plist
@@ -31,8 +52,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        UILaunchScreen:
-          UIColorName: LaunchBackground
+        LSApplicationCategoryType: public.app-category.weather
         NSLocationWhenInUseUsageDescription: Horizon uses your location to show the sky and forecast where you are.
         UIAppFonts:
           - Allo-Light.otf
@@ -41,6 +61,50 @@ targets:
           - Allo-SemiBold.otf
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    scheme:
+      testTargets:
+        - WeatherTests
+      gatherCoverageData: false
+  WeatherTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: WeatherTests
+    dependencies:
+      - target: Weather
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafaelsoh.weather.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 5UNNTHMF44
+schemes:
+  Weather:
+    build:
+      targets:
+        Weather: all
+        WeatherTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - WeatherTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

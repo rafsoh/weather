@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install a pinned XcodeGen. The Weather scheme is not committed; CI generates
-# the project from project.yml so the scheme exists and matches the spec.
+# Install a pinned XcodeGen. TestFlight regenerates Weather.xcodeproj from
+# project.yml so the archived project matches the spec.
 set -euo pipefail
 
 VERSION=2.49.0

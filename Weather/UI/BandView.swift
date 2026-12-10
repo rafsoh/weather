@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// One city as a slice of its own sky. Open, it shows the full reading; closed, a single calm line.
@@ -45,13 +48,17 @@ struct BandView: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var point: HourPoint? { forecast?.conditions(at: moment) }
+    private var point: HourPoint? {
+        forecast?.conditions(at: moment)
+    }
 
     private var temperatureText: String {
         point.map { unit.format($0.temperature) } ?? "–"
     }
 
-    private var localTime: String { LocalTime.time(moment, in: city.timeZone) }
+    private var localTime: String {
+        LocalTime.time(moment, in: city.timeZone)
+    }
 
     // MARK: Open
 
@@ -171,7 +178,9 @@ struct BandView: View {
 
     private var accessibilityText: String {
         var text = "\(city.name), \(localTime), \(temperatureText)"
-        if let forecast { text += ", " + Summary.line(for: forecast, at: moment, unit: unit) }
+        if let forecast {
+            text += ", " + Summary.line(for: forecast, at: moment, unit: unit)
+        }
         return text
     }
 }

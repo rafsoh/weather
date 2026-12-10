@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import CoreGraphics
 
 /// How tall each city's band is. One open band, the rest share what is left.
@@ -14,6 +17,6 @@ enum BandLayout {
             expanded = available * 0.42
             collapsed = max(minimumCollapsed, (available - expanded) / others)
         }
-        return (0..<count).map { $0 == selected ? expanded : collapsed }
+        return (0 ..< count).map { $0 == selected ? expanded : collapsed }
     }
 }

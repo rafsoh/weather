@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 
 /// 48 hours as one continuous line, colored by temperature, with rain chances underneath.
@@ -67,7 +70,7 @@ struct HourlyChart: View {
 
         var line = Path()
         line.move(to: point(0))
-        for index in 1..<hours.count {
+        for index in 1 ..< hours.count {
             let a = point(index - 1)
             let b = point(index)
             let mid = (a.x + b.x) / 2

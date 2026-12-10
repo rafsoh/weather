@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Rafael Soh
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import SwiftUI
 import UIKit
 
@@ -18,7 +21,7 @@ struct HorizonView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            let moment = store.now().addingTimeInterval(offsetHours * 3_600)
+            let moment = store.now().addingTimeInterval(offsetHours * 3600)
             GeometryReader { proxy in
                 let safe = proxy.safeAreaInsets
                 ZStack(alignment: .bottom) {
@@ -32,14 +35,14 @@ struct HorizonView: View {
 
                     if !store.cities.isEmpty {
                         VStack(spacing: 10) {
-                            if store.cities.count == 1 && !dismissedAddHint {
+                            if store.cities.count == 1, !dismissedAddHint {
                                 addCityHint
                                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                             }
                             bottomBar
                         }
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, max(safe.bottom, 12))
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, max(safe.bottom, 12))
                     }
                 }
                 .ignoresSafeArea()
@@ -51,7 +54,7 @@ struct HorizonView: View {
                 .presentationDetents([.large])
         }
         .fullScreenCover(item: $detailCity) { city in
-            CityDetailView(city: city, moment: store.now().addingTimeInterval(offsetHours * 3_600), offsetHours: offsetHours, bottomPadding: 40) {
+            CityDetailView(city: city, moment: store.now().addingTimeInterval(offsetHours * 3600), offsetHours: offsetHours, bottomPadding: 40) {
                 detailCity = nil
             }
             .environment(store)
@@ -111,7 +114,7 @@ struct HorizonView: View {
     @ViewBuilder
     private func menu(for city: City, index: Int) -> some View {
         Button("Show forecast", systemImage: "sun.horizon") { detailCity = city }
-        if index > 0 && !city.isCurrentLocation {
+        if index > 0, !city.isCurrentLocation {
             Button("Move to top", systemImage: "arrow.up.to.line") {
                 withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { store.makeFirst(city.id) }
             }
@@ -183,7 +186,9 @@ struct HorizonView: View {
         offsetHours = demo.offsetHours
         if store.cities.indices.contains(demo.selected) {
             selectedID = store.cities[demo.selected].id
-            if demo.opensDetail { detailCity = store.cities[demo.selected] }
+            if demo.opensDetail {
+                detailCity = store.cities[demo.selected]
+            }
         }
     }
 }
@@ -193,7 +198,9 @@ struct EmptySkyView: View {
     @Binding var showingManager: Bool
     @Environment(CityStore.self) private var store
     @Environment(\.openURL) private var openURL
-    private var location: LocationProvider { LocationProvider.shared }
+    private var location: LocationProvider {
+        LocationProvider.shared
+    }
 
     var body: some View {
         let hour = Double(LocalTime.hourOfDay(Date(), in: .current))
@@ -220,7 +227,9 @@ struct EmptySkyView: View {
                             .opacity(0.9)
                             .padding(.bottom, 4)
                         Button {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                openURL(url)
+                            }
                         } label: {
                             Label("Open Settings", systemImage: "gear")
                                 .font(.allo(17, .semibold))
