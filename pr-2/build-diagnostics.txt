@@ -1,0 +1,2 @@
+   |                            `- warning: 'CLGeocoder' was deprecated in iOS 26.0: Use MapKit [#DeprecatedDeclaration]
+/Users/runner/work/weather/weather/Weather/Services/LocationProvider.swift:10:28: warning: 'CLGeocoder' was deprecated in iOS 26.0: Use MapKit [#DeprecatedDeclaration]
