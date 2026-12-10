@@ -1,7 +1,8 @@
 # macOS
 .DS_Store
 
-# Xcode user state. Weather.xcodeproj itself is committed so the app opens without XcodeGen.
+# Xcode. Weather.xcodeproj is generated from project.yml with XcodeGen, like Sheets.
+Weather.xcodeproj/
 xcuserdata/
 *.xcuserstate
 *.xcuserdatad
@@ -35,3 +36,6 @@ __pycache__/
 
 # Test results
 *.xcresult
+
+# Screenshot output
+screenshots/

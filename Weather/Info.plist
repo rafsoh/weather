@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Weather: Minimal Forecasts</string>
+	<string>Horizon</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -24,6 +24,15 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.weather</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Horizon uses your location to show the sky and forecast where you are.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Allo-Light.otf</string>
+		<string>Allo-Regular.otf</string>
+		<string>Allo-Medium.otf</string>
+		<string>Allo-SemiBold.otf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -34,6 +43,8 @@
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
 	</dict>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleLightContent</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

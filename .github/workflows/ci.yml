@@ -48,6 +48,14 @@ jobs:
           xcodebuild -version
           swiftformat --version
 
+      - name: Install XcodeGen
+        env:
+          XCODEGEN_PREFIX: ${{ runner.tool_cache }}/weather-xcodegen/2.49.0
+        run: scripts/install_xcodegen.sh
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
       - name: Lint Swift
         run: swiftformat --lint --config .swiftformat Weather WeatherTests
 

@@ -2,12 +2,12 @@
 
 Weather is free software under GPL-3.0-or-later. Contributions are welcome, and anything merged stays under that license. By submitting a change you agree it can be distributed under GPL-3.0-or-later.
 
-The app is a placeholder. Keep the foundation small: SwiftUI, a `WeatherService` boundary, sample data that cannot be mistaken for a live forecast, and no network calls from tests.
+Horizon is SwiftUI with one Metal sky shader. Keep it small: no third-party dependencies, sample data only behind the demo launch arguments, and no network calls from tests.
 
 ## Setup
 
 1. Install Xcode 26.
-2. Open `Weather.xcodeproj`, or regenerate it after editing `project.yml`:
+2. Generate the project, and again after editing `project.yml` or adding files:
 
    ```bash
    brew install xcodegen
@@ -24,7 +24,7 @@ The app is a placeholder. Keep the foundation small: SwiftUI, a `WeatherService`
      CODE_SIGNING_ALLOWED=NO
    ```
 
-The committed Xcode project is the one CI builds. If you regenerate it, commit `Weather.xcodeproj` with the `project.yml` change.
+`Weather.xcodeproj` is not committed. CI generates it from `project.yml`.
 
 ## Style
 
@@ -38,14 +38,13 @@ The language mode is Swift 6 with strict concurrency. Treat warnings as errors. 
 
 ## Tests
 
-Unit tests live in `WeatherTests`. They decode a checked-in Open-Meteo JSON fixture and check forecast formatting. They must not call the network. `OpenMeteoWeatherService` stays a stub until a live request is intentionally implemented, and even then tests should keep using fixtures.
+Unit tests live in `WeatherTests` and use Swift Testing. They decode a checked-in Open-Meteo JSON fixture and check the astronomy, band layout, sky text color, units and forecast sentences. They must not call the network.
 
 ## Pull requests
 
 - Branch from `main`.
 - Describe what changed and how you tested it. GitHub uses the pull request template.
 - Do not commit secrets, certificates, provisioning profiles, API keys, or `.env` files.
-- There is no TestFlight or signing workflow in this repo yet. Do not add one without an explicit decision.
 - CI runs on GitHub-hosted macOS runners for changes that are not documentation-only. It needs to pass.
 - TestFlight uploads run only from `main` on this repository, plus manual runs of that workflow. Pull requests do not upload, and forks do not receive the App Store Connect secrets.
 
