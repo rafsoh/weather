@@ -7,10 +7,10 @@ import Observation
 @MainActor
 @Observable
 final class WeatherViewModel {
-    static let sampleBadge = "Sample data"
-    static let sampleFooter = "Sample forecast. Not a live observation."
-    static let unavailableMessage = "Live forecasts are not available yet."
-    static let loadFailedMessage = "The forecast could not be loaded."
+    nonisolated static let sampleBadge = "Sample data"
+    nonisolated static let sampleFooter = "Sample forecast. Not a live observation."
+    nonisolated static let unavailableMessage = "Live forecasts are not available yet."
+    nonisolated static let loadFailedMessage = "The forecast could not be loaded."
 
     private let service: any WeatherService
     private let location: WeatherLocation

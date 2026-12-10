@@ -4,6 +4,7 @@
 import XCTest
 @testable import Weather
 
+@MainActor
 final class WeatherViewModelTests: XCTestCase {
     private let locale = Locale(identifier: "en_US_POSIX")
 
