@@ -599,14 +599,23 @@ def versions_from_payload(payload: dict) -> list[tuple[str, str]]:
     return found
 
 
+def upload_state(value: object) -> str:
+    """BuildUpload.state is a string. A nested ``{"state": "..."}`` is accepted too."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        inner = value.get("state")
+        return inner if isinstance(inner, str) else ""
+    return ""
+
+
 def upload_numbers_from_payload(payload: dict) -> list[int]:
     """Build numbers of uploads that did not fail. A failed upload leaves its number free."""
     numbers = []
     for item in payload.get("data") or []:
         attrs = item.get("attributes") or {}
-        state = (attrs.get("state") or {}).get("state")
         text = str(attrs.get("cfBundleVersion") or "").strip()
-        if state != "FAILED" and text.isdigit():
+        if upload_state(attrs.get("state")) != "FAILED" and text.isdigit():
             numbers.append(int(text))
     return numbers
 
@@ -929,6 +938,20 @@ def _self_test() -> None:
         if Path(written).read_text() != decode_asc_p8(real_pem):
             raise SystemExit("written key does not match")
 
+        _assert_eq(
+            upload_numbers_from_payload(
+                {
+                    "data": [
+                        {"attributes": {"cfBundleVersion": "3", "state": "COMPLETE"}},
+                        {"attributes": {"cfBundleVersion": "4", "state": "FAILED"}},
+                        {"attributes": {"cfBundleVersion": "5", "state": {"state": "PROCESSING"}}},
+                    ]
+                }
+            ),
+            [3, 5],
+            "upload states",
+        )
+
         pages = {
             builds_url("1.0"): {
                 "data": [{"attributes": {"version": "2"}}, {"attributes": {"version": "6"}}],
@@ -940,8 +963,8 @@ def _self_test() -> None:
             },
             uploads_url("1.0"): {
                 "data": [
-                    {"attributes": {"cfBundleVersion": "9", "state": {"state": "PROCESSING"}}},
-                    {"attributes": {"cfBundleVersion": "12", "state": {"state": "FAILED"}}},
+                    {"attributes": {"cfBundleVersion": "9", "state": "PROCESSING"}},
+                    {"attributes": {"cfBundleVersion": "12", "state": "FAILED"}},
                 ],
                 "links": {},
             },
