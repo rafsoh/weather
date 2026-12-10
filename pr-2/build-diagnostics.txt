@@ -1,5 +1,1 @@
-   |                                                `- warning: 'CLGeocoder' was deprecated in iOS 26.0: Use MapKit [#DeprecatedDeclaration]
-   |                                             `- warning: 'reverseGeocodeLocation' was deprecated in iOS 26.0: Use MKReverseGeocodingRequest [#DeprecatedDeclaration]
-/Users/runner/work/weather/weather/Weather/Services/LocationProvider.swift:12:48: warning: 'CLGeocoder' was deprecated in iOS 26.0: Use MapKit [#DeprecatedDeclaration]
-/Users/runner/work/weather/weather/Weather/Services/LocationProvider.swift:70:45: warning: 'reverseGeocodeLocation' was deprecated in iOS 26.0: Use MKReverseGeocodingRequest [#DeprecatedDeclaration]
-2026-12-10 21:51:33.774 appintentsmetadataprocessor[5366:21445] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2026-12-10 22:21:14.900 appintentsmetadataprocessor[8412:29763] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
