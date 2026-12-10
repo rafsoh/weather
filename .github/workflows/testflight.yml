@@ -55,6 +55,7 @@ jobs:
     if: needs.prepare.result == 'success' && github.repository == 'rafsoh/weather'
     # GitHub-hosted. The public repo does not use the xcode-27 runner.
     # Xcode 26.6 on this image ships the iOS 26 SDK, which App Store Connect accepts.
+    # A job cancelled because no hosted runner was acquired is retried with another push.
     runs-on: macos-26
     timeout-minutes: 90
 
