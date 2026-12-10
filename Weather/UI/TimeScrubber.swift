@@ -19,7 +19,7 @@ struct TimeScrubber: View {
                     .font(.allo(15, .medium, relativeTo: .subheadline))
                     .contentTransition(.numericText())
                 Text(subtitle)
-                    .font(.allo(12, .regular, relativeTo: .caption))
+                    .font(.allo(12, .medium, relativeTo: .caption))
                     .opacity(0.7)
                     .monospacedDigit()
             }

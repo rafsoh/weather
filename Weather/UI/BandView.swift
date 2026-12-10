@@ -15,7 +15,8 @@ struct BandView: View {
 
     var body: some View {
         let sky = SkyState.make(city: city, forecast: forecast, at: moment)
-        let ink = sky.prefersLightText ? Color.nightInk : Color.dayInk
+        let lightText = sky.prefersLightText(atY: isExpanded ? 0.32 : 0.5)
+        let ink = lightText ? Color.nightInk : Color.dayInk
 
         ZStack(alignment: .topLeading) {
             SkyView(state: sky)
@@ -37,7 +38,7 @@ struct BandView: View {
         .frame(height: height)
         .clipped()
         .foregroundStyle(ink)
-        .shadow(color: .black.opacity(sky.prefersLightText ? 0.18 : 0), radius: 10, y: 1)
+        .shadow(color: lightText ? .black.opacity(0.22) : .white.opacity(0.12), radius: lightText ? 10 : 6, y: lightText ? 1 : 0)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
@@ -72,18 +73,18 @@ struct BandView: View {
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(localTime)
-                        .font(.allo(15, .regular, relativeTo: .subheadline))
+                        .font(.allo(15, .medium, relativeTo: .subheadline))
                         .monospacedDigit()
                     Text(LocalTime.offsetLabel(for: city.timeZone, at: moment))
-                        .font(.allo(12, .regular, relativeTo: .caption))
+                        .font(.allo(12, .medium, relativeTo: .caption))
                         .opacity(0.7)
                 }
             }
             .padding(.top, 14)
 
             Text(temperatureText)
-                .font(.alloDisplay(big, .thin))
-                .kerning(-big * 0.045)
+                .font(.alloDisplay(big, .light))
+                .kerning(-big * 0.03)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: point?.temperature ?? 0))
                 .matchedGeometryEffect(id: "temperature-\(city.id)", in: namespace, properties: .position)
@@ -92,7 +93,7 @@ struct BandView: View {
 
             if let forecast {
                 Text(Summary.line(for: forecast, at: moment, unit: unit))
-                    .font(.allo(21, .light, relativeTo: .title3))
+                    .font(.allo(21, .regular, relativeTo: .title3))
                     .lineLimit(2)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -101,7 +102,7 @@ struct BandView: View {
 
                 if let day = forecast.day(containing: moment) {
                     Text("H \(unit.format(day.high))   L \(unit.format(day.low))")
-                        .font(.allo(15, .regular, relativeTo: .subheadline))
+                        .font(.allo(15, .medium, relativeTo: .subheadline))
                         .opacity(0.8)
                         .padding(.top, 10)
                 }
@@ -114,7 +115,7 @@ struct BandView: View {
                 }
             } else {
                 Text(isLoading ? "Reading the sky…" : "No forecast yet. Pull to retry.")
-                    .font(.allo(19, .light))
+                    .font(.allo(19, .regular))
                     .opacity(0.8)
                     .padding(.top, 8)
                 Spacer(minLength: 0)
@@ -137,12 +138,12 @@ struct BandView: View {
                         .lineLimit(1)
                 }
                 Text(collapsedCaption)
-                    .font(.allo(13, .regular, relativeTo: .caption))
+                    .font(.allo(13, .medium, relativeTo: .caption))
                     .opacity(0.78)
                     .lineLimit(1)
                 if roomy, let forecast {
                     Text(Summary.line(for: forecast, at: moment, unit: unit))
-                        .font(.allo(14, .light, relativeTo: .footnote))
+                        .font(.allo(14, .regular, relativeTo: .footnote))
                         .opacity(0.85)
                         .lineLimit(1)
                         .padding(.top, 2)
@@ -150,7 +151,7 @@ struct BandView: View {
             }
             Spacer(minLength: 8)
             Text(temperatureText)
-                .font(.alloDisplay(min(46, height * 0.48), .extraLight))
+                .font(.alloDisplay(min(46, height * 0.48), .regular))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: point?.temperature ?? 0))
                 .matchedGeometryEffect(id: "temperature-\(city.id)", in: namespace, properties: .position)
@@ -188,7 +189,7 @@ struct HourStrip: View {
             ForEach(hours, id: \.time) { hour in
                 VStack(spacing: 7) {
                     Text(LocalTime.hour(hour.time, in: forecast.timeZone))
-                        .font(.allo(12, .regular, relativeTo: .caption))
+                        .font(.allo(12, .medium, relativeTo: .caption))
                         .opacity(0.75)
                     Image(systemName: hour.condition.symbol(isDay: hour.isDay))
                         .symbolRenderingMode(.hierarchical)

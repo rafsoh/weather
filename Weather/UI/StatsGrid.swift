@@ -122,7 +122,7 @@ struct StatTile<Accessory: View>: View {
                 .lineLimit(1)
             HStack(alignment: .center) {
                 Text(value)
-                    .font(.allo(30, .light, relativeTo: .title))
+                    .font(.allo(30, .regular, relativeTo: .title))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -131,7 +131,7 @@ struct StatTile<Accessory: View>: View {
             }
             Spacer(minLength: 0)
             Text(caption)
-                .font(.allo(13, .regular, relativeTo: .footnote))
+                .font(.allo(13, .medium, relativeTo: .footnote))
                 .opacity(0.8)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -212,20 +212,20 @@ struct SunTile: View {
                 .opacity(0.65)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Sunrise").font(.allo(12, .regular)).opacity(0.7)
-                    Text(rise.map { LocalTime.time($0, in: tz) } ?? "–").font(.allo(22, .light)).monospacedDigit()
+                    Text("Sunrise").font(.allo(12, .medium)).opacity(0.7)
+                    Text(rise.map { LocalTime.time($0, in: tz) } ?? "–").font(.allo(22, .regular)).monospacedDigit()
                 }
                 Spacer()
                 SunArc(progress: progress)
                     .frame(width: 150, height: 64)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("Sunset").font(.allo(12, .regular)).opacity(0.7)
-                    Text(set.map { LocalTime.time($0, in: tz) } ?? "–").font(.allo(22, .light)).monospacedDigit()
+                    Text("Sunset").font(.allo(12, .medium)).opacity(0.7)
+                    Text(set.map { LocalTime.time($0, in: tz) } ?? "–").font(.allo(22, .regular)).monospacedDigit()
                 }
             }
             Text(daylightCaption(rise: rise, set: set))
-                .font(.allo(13, .regular, relativeTo: .footnote))
+                .font(.allo(13, .medium, relativeTo: .footnote))
                 .opacity(0.8)
         }
         .padding(14)

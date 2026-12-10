@@ -35,8 +35,6 @@ targets:
           UIColorName: LaunchBackground
         NSLocationWhenInUseUsageDescription: Horizon uses your location to show the sky and forecast where you are.
         UIAppFonts:
-          - Allo-Thin.otf
-          - Allo-ExtraLight.otf
           - Allo-Light.otf
           - Allo-Regular.otf
           - Allo-Medium.otf

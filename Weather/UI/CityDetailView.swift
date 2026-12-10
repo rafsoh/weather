@@ -14,7 +14,7 @@ struct CityDetailView: View {
     var body: some View {
         let forecast = store.forecasts[city.id]
         let sky = SkyState.make(city: city, forecast: forecast, at: moment)
-        let light = sky.prefersLightText
+        let light = sky.prefersLightText(atY: 0.3)
 
         ZStack(alignment: .topTrailing) {
             SkyView(state: sky)
@@ -41,7 +41,7 @@ struct CityDetailView: View {
                         }
                         StatsGrid(city: city, forecast: forecast, moment: moment, unit: store.unit)
                         Text("Weather data by Open-Meteo.com")
-                            .font(.allo(12, .regular, relativeTo: .caption))
+                            .font(.allo(12, .medium, relativeTo: .caption))
                             .opacity(0.6)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 8)
@@ -88,21 +88,21 @@ struct CityDetailView: View {
                     .font(.allo(26, .medium, relativeTo: .title2))
             }
             Text("\(LocalTime.day(moment, in: city.timeZone)) · \(LocalTime.time(moment, in: city.timeZone))\(offsetHours >= 0.25 ? "  ·  forecast" : "")")
-                .font(.allo(15, .regular, relativeTo: .subheadline))
+                .font(.allo(15, .medium, relativeTo: .subheadline))
                 .opacity(0.75)
             Text(point.map { store.unit.format($0.temperature) } ?? "–")
-                .font(.alloDisplay(132, .thin))
-                .kerning(-6)
+                .font(.alloDisplay(132, .light))
+                .kerning(-4)
                 .monospacedDigit()
                 .padding(.top, 4)
                 .frame(height: 140, alignment: .top)
             if let forecast {
                 Text(Summary.line(for: forecast, at: moment, unit: store.unit))
-                    .font(.allo(23, .light, relativeTo: .title3))
+                    .font(.allo(23, .regular, relativeTo: .title3))
                     .fixedSize(horizontal: false, vertical: true)
                 if let day = forecast.day(containing: moment), let point {
                     Text("H \(store.unit.format(day.high))   L \(store.unit.format(day.low))   Feels \(store.unit.format(point.apparentTemperature))")
-                        .font(.allo(16, .regular, relativeTo: .subheadline))
+                        .font(.allo(16, .medium, relativeTo: .subheadline))
                         .opacity(0.8)
                         .padding(.top, 2)
                 }

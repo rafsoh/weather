@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 /// Add, remove and reorder cities, and choose units.
 struct CityManagerView: View {
     @Environment(CityStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     @State private var query = ""
     @State private var results: [City] = []
@@ -20,9 +22,20 @@ struct CityManagerView: View {
                             Label("Current location", systemImage: "location.fill")
                         }
                         if store.usesCurrentLocation && LocationProvider.shared.isDenied {
-                            Text("Location access is off for Horizon. Turn it on in Settings to see the sky where you are.")
-                                .font(.allo(13, .regular, relativeTo: .footnote))
-                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Location access is off for Horizon. Turn it on in Settings to see the sky where you are.")
+                                    .font(.allo(13, .medium, relativeTo: .footnote))
+                                    .foregroundStyle(.secondary)
+                                Button("Open Settings") {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                                }
+                                .font(.allo(15, .semibold))
+                            }
+                        } else if LocationProvider.shared.isLocating {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Finding you…").foregroundStyle(.secondary)
+                            }
                         }
                     }
 
@@ -54,7 +67,7 @@ struct CityManagerView: View {
 
                     Section {
                         Text("Forecasts from Open-Meteo.com, under CC BY 4.0. Horizon is free and open source.")
-                            .font(.allo(13, .regular, relativeTo: .footnote))
+                            .font(.allo(13, .medium, relativeTo: .footnote))
                             .foregroundStyle(.secondary)
                     }
                 } else {
@@ -77,7 +90,7 @@ struct CityManagerView: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(result.name).font(.allo(17, .medium))
-                                        Text(result.region).font(.allo(13, .regular)).foregroundStyle(.secondary)
+                                        Text(result.region).font(.allo(13, .medium)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Image(systemName: saved ? "checkmark" : "plus.circle.fill")
@@ -143,14 +156,14 @@ private struct CityRow: View {
                     Text(city.name).font(.allo(17, .medium))
                 }
                 Text("\(LocalTime.time(now, in: city.timeZone)) · \(city.region)")
-                    .font(.allo(13, .regular))
+                    .font(.allo(13, .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer()
             if let forecast {
                 Text(unit.format(forecast.conditions(at: now).temperature))
-                    .font(.allo(22, .light))
+                    .font(.allo(22, .regular))
                     .monospacedDigit()
             }
         }

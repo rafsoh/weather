@@ -1,42 +1,55 @@
 import CoreLocation
 import Foundation
+import Observation
 
 /// Finds the device's location once per launch (and when asked), then names it.
 @MainActor
+@Observable
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
     static let shared = LocationProvider()
 
-    private let manager = CLLocationManager()
-    private let geocoder = CLGeocoder()
-    private var lastResolved: CLLocation?
+    @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored private let geocoder = CLGeocoder()
+    @ObservationIgnored private var lastResolved: CLLocation?
+
+    /// The permission as last reported, so views update when it changes.
+    private(set) var authorization: CLAuthorizationStatus = .notDetermined
+    /// True from asking for a location until it is named, or fails.
+    private(set) var isLocating = false
 
     override init() {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        authorization = manager.authorizationStatus
     }
 
-    var isDenied: Bool {
-        let status = manager.authorizationStatus
-        return status == .denied || status == .restricted
-    }
+    var isDenied: Bool { authorization == .denied || authorization == .restricted }
 
     func request() {
-        switch manager.authorizationStatus {
+        authorization = manager.authorizationStatus
+        switch authorization {
         case .notDetermined:
+            isLocating = true
             manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
+            isLocating = true
             manager.requestLocation()
         default:
-            break
+            isLocating = false
         }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
-            let status = self.manager.authorizationStatus
-            if status == .authorizedWhenInUse || status == .authorizedAlways {
-                self.manager.requestLocation()
+            self.authorization = self.manager.authorizationStatus
+            switch self.authorization {
+            case .authorizedWhenInUse, .authorizedAlways:
+                if self.isLocating || CityStore.shared.usesCurrentLocation { self.manager.requestLocation() }
+            case .denied, .restricted:
+                self.isLocating = false
+            default:
+                break
             }
         }
     }
@@ -46,10 +59,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in await self.resolve(location) }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.isLocating = false }
+    }
 
     private func resolve(_ location: CLLocation) async {
-        if let lastResolved, lastResolved.distance(from: location) < 1_000 { return }
+        defer { isLocating = false }
+        if let lastResolved, lastResolved.distance(from: location) < 1_000, CityStore.shared.cities.contains(where: \.isCurrentLocation) { return }
         lastResolved = location
         let placemark = try? await geocoder.reverseGeocodeLocation(location).first
         let name = placemark?.locality ?? placemark?.subAdministrativeArea ?? placemark?.name ?? "Current Location"

@@ -2,8 +2,6 @@ import SwiftUI
 import UIKit
 
 enum Allo: String {
-    case thin = "Allo-Thin"
-    case extraLight = "Allo-ExtraLight"
     case light = "Allo-Light"
     case regular = "Allo-Regular"
     case medium = "Allo-Medium"
@@ -17,7 +15,7 @@ extension Font {
     }
 
     /// Allo for very large numerals that should not grow with Dynamic Type.
-    static func alloDisplay(_ size: CGFloat, _ weight: Allo = .thin) -> Font {
+    static func alloDisplay(_ size: CGFloat, _ weight: Allo = .light) -> Font {
         .custom(weight.rawValue, fixedSize: size)
     }
 }

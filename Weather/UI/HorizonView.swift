@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The home screen. Every saved city is a band of its own sky, stacked like a landscape.
 struct HorizonView: View {
@@ -9,6 +10,7 @@ struct HorizonView: View {
     @State private var detailCity: City?
     @State private var showingManager = false
     @State private var appliedDemo = false
+    @AppStorage("dismissedAddCityHint") private var dismissedAddHint = false
     @Namespace private var bands
     @Namespace private var zoom
 
@@ -23,13 +25,19 @@ struct HorizonView: View {
                     if store.cities.isEmpty {
                         EmptySkyView(showingManager: $showingManager)
                     } else if store.cities.count == 1, let city = store.cities.first {
-                        CityDetailView(city: city, moment: moment, offsetHours: offsetHours, bottomPadding: barHeight + safe.bottom + 24, onClose: nil)
+                        CityDetailView(city: city, moment: moment, offsetHours: offsetHours, bottomPadding: barHeight + safe.bottom + (dismissedAddHint ? 24 : 84), onClose: nil)
                     } else {
                         stack(moment: moment, size: proxy.size, safe: safe)
                     }
 
                     if !store.cities.isEmpty {
-                        bottomBar
+                        VStack(spacing: 10) {
+                            if store.cities.count == 1 && !dismissedAddHint {
+                                addCityHint
+                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            }
+                            bottomBar
+                        }
                             .padding(.horizontal, 14)
                             .padding(.bottom, max(safe.bottom, 12))
                     }
@@ -141,6 +149,34 @@ struct HorizonView: View {
         }
     }
 
+    /// Shown once someone has a single city: the app is at its best with a few skies side by side.
+    private var addCityHint: some View {
+        HStack(spacing: 10) {
+            Button {
+                showingManager = true
+            } label: {
+                Label("Add another city to compare skies", systemImage: "plus")
+                    .font(.allo(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(.white)
+                    .padding(.leading, 16)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.plain)
+            Button {
+                withAnimation(.snappy) { dismissedAddHint = true }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+            .padding(.trailing, 4)
+        }
+        .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
     private func applyDemo() {
         guard !appliedDemo, let demo = store.demo else { return }
         appliedDemo = true
@@ -156,6 +192,8 @@ struct HorizonView: View {
 struct EmptySkyView: View {
     @Binding var showingManager: Bool
     @Environment(CityStore.self) private var store
+    @Environment(\.openURL) private var openURL
+    private var location: LocationProvider { LocationProvider.shared }
 
     var body: some View {
         let hour = Double(LocalTime.hourOfDay(Date(), in: .current))
@@ -169,31 +207,61 @@ struct EmptySkyView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Spacer()
                 Text("Horizon")
-                    .font(.alloDisplay(64, .extraLight))
+                    .font(.alloDisplay(64, .light))
                     .kerning(-2)
                 Text("Every city you care about,\npainted as its own sky.")
-                    .font(.allo(21, .light, relativeTo: .title3))
+                    .font(.allo(21, .regular, relativeTo: .title3))
                     .opacity(0.9)
                 Spacer()
                 VStack(spacing: 10) {
-                    Button {
-                        store.usesCurrentLocation = true
-                    } label: {
-                        Label("Use my location", systemImage: "location.fill")
-                            .font(.allo(17, .medium))
+                    if location.isDenied {
+                        Text("Location is off for Horizon. Turn it on in Settings, or search for a city instead.")
+                            .font(.allo(15, .medium, relativeTo: .subheadline))
+                            .opacity(0.9)
+                            .padding(.bottom, 4)
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        } label: {
+                            Label("Open Settings", systemImage: "gear")
+                                .font(.allo(17, .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else {
+                        Button {
+                            store.usesCurrentLocation = true
+                            LocationProvider.shared.request()
+                        } label: {
+                            HStack(spacing: 8) {
+                                if location.isLocating {
+                                    ProgressView().tint(.white)
+                                    Text("Finding you…")
+                                } else {
+                                    Image(systemName: "location.fill")
+                                    Text("Use my location")
+                                }
+                            }
+                            .font(.allo(17, .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .disabled(location.isLocating)
                     }
-                    .buttonStyle(.glassProminent)
                     Button {
                         showingManager = true
                     } label: {
                         Label("Search for a city", systemImage: "magnifyingglass")
-                            .font(.allo(17, .medium))
+                            .font(.allo(17, .semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
                     }
                     .buttonStyle(.glass)
+                    Text("Add as many cities as you like. Each one gets its own sky.")
+                        .font(.allo(13, .medium, relativeTo: .footnote))
+                        .opacity(0.75)
+                        .padding(.top, 4)
                 }
                 .padding(.bottom, 20)
             }

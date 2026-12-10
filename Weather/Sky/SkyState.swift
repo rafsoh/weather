@@ -19,11 +19,46 @@ struct SkyState: Equatable {
     var cloudLit: SIMD3<Float>
     var cloudShade: SIMD3<Float>
 
-    /// True when white text reads better than dark text on this sky.
-    var prefersLightText: Bool {
-        let mid = zenith * 0.35 + horizon * 0.65
-        let luminance = simd_dot(mid, SIMD3<Float>(0.2126, 0.7152, 0.0722))
-        return luminance < 0.52 || weather.y > 0.35 || weather.x > 0.85 && extra.w < 0.6
+    /// True when white text reads better than dark text over the middle of this sky.
+    var prefersLightText: Bool { prefersLightText(atY: 0.45) }
+
+    /// Picks white or dark ink by contrast against the sky behind text sitting at `y`
+    /// (0 is the top of the band, 1 the horizon). Leans slightly toward white, which carries a soft shadow.
+    func prefersLightText(atY y: Float, x: Float = 0.3) -> Bool {
+        let background = SkyState.relativeLuminance(estimatedColor(atY: y, x: x))
+        let whiteContrast = 1.05 / (background + 0.05)
+        let darkContrast = (background + 0.05) / (SkyState.darkInkLuminance + 0.05)
+        return whiteContrast >= darkContrast * 0.85
+    }
+
+    /// A CPU estimate of the color the shader paints at a point, without the moving detail.
+    func estimatedColor(atY y: Float, x: Float = 0.3) -> SIMD3<Float> {
+        let cloud = weather.x, rain = weather.y, snow = weather.z, fog = weather.w
+        var color = zenith + (horizon - zenith) * pow(min(max(y, 0), 1), 1.7)
+
+        let dx = x - sun.x
+        let dy = (y - sun.y) * 0.5
+        let distance = (dx * dx + dy * dy).squareRoot()
+        let glowAmount = glow.w * (0.55 * exp(-distance * 2.4) + 0.45 * exp(-distance * 9))
+        let horizonBand = exp(-(1 - y) * 3.2) * exp(-abs(x - sun.x) * 1.4) * glow.w * 0.65
+        color += SIMD3(glow.x, glow.y, glow.z) * (glowAmount + horizonBand) * (1 - cloud * 0.55)
+
+        let coverage = SkyState.smooth(0.1, 0.9, cloud) * 0.85
+        let cloudColor = cloudShade + (cloudLit - cloudShade) * 0.55
+        color += (cloudColor - color) * coverage
+
+        let fogColor = horizon + (cloudLit * 0.92 - horizon) * 0.55
+        color += (fogColor - color) * min(0.94, fog * (0.3 + 0.7 * y) * 0.85)
+        color += (cloudShade * 0.8 + horizon * 0.2 - color) * rain * 0.18
+        color += (cloudLit * 0.85 - color) * snow * 0.1 * y
+        return simd_clamp(color, SIMD3<Float>(repeating: 0), SIMD3<Float>(repeating: 1))
+    }
+
+    private static let darkInkLuminance: Float = relativeLuminance(SIMD3<Float>(11.0 / 255, 27.0 / 255, 46.0 / 255))
+
+    static func relativeLuminance(_ srgb: SIMD3<Float>) -> Float {
+        func linear(_ c: Float) -> Float { c <= 0.040_45 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(srgb.x) + 0.7152 * linear(srgb.y) + 0.0722 * linear(srgb.z)
     }
 
     static let placeholder = SkyState.make(
@@ -128,7 +163,7 @@ extension SkyState {
         return 1 - 0.82 * pow(min(altitude, 90) / 90, 0.55)
     }
 
-    private static func smooth(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
+    static func smooth(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
         let t = min(max((x - edge0) / (edge1 - edge0), 0), 1)
         return t * t * (3 - 2 * t)
     }
