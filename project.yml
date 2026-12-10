@@ -1,0 +1,48 @@
+name: Weather
+options:
+  bundleIdPrefix: com.rafaelsoh
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 5UNNTHMF44
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+targets:
+  Weather:
+    type: application
+    platform: iOS
+    sources:
+      - path: Weather
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafaelsoh.weather
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        MTL_FAST_MATH: YES
+    info:
+      path: Weather/Info.plist
+      properties:
+        CFBundleDisplayName: Horizon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        NSLocationWhenInUseUsageDescription: Horizon uses your location to show the sky and forecast where you are.
+        UIAppFonts:
+          - Allo-Thin.otf
+          - Allo-ExtraLight.otf
+          - Allo-Light.otf
+          - Allo-Regular.otf
+          - Allo-Medium.otf
+          - Allo-SemiBold.otf
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIStatusBarStyle: UIStatusBarStyleLightContent

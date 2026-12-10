@@ -1,0 +1,204 @@
+import SwiftUI
+
+/// The home screen. Every saved city is a band of its own sky, stacked like a landscape.
+struct HorizonView: View {
+    @Environment(CityStore.self) private var store
+
+    @State private var selectedID: UUID?
+    @State private var offsetHours: Double = 0
+    @State private var detailCity: City?
+    @State private var showingManager = false
+    @State private var appliedDemo = false
+    @Namespace private var bands
+    @Namespace private var zoom
+
+    private let barHeight: CGFloat = 60
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let moment = store.now().addingTimeInterval(offsetHours * 3_600)
+            GeometryReader { proxy in
+                let safe = proxy.safeAreaInsets
+                ZStack(alignment: .bottom) {
+                    if store.cities.isEmpty {
+                        EmptySkyView(showingManager: $showingManager)
+                    } else if store.cities.count == 1, let city = store.cities.first {
+                        CityDetailView(city: city, moment: moment, offsetHours: offsetHours, bottomPadding: barHeight + safe.bottom + 24, onClose: nil)
+                    } else {
+                        stack(moment: moment, size: proxy.size, safe: safe)
+                    }
+
+                    if !store.cities.isEmpty {
+                        bottomBar
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, max(safe.bottom, 12))
+                    }
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .sheet(isPresented: $showingManager) {
+            CityManagerView()
+                .environment(store)
+                .presentationDetents([.large])
+        }
+        .fullScreenCover(item: $detailCity) { city in
+            CityDetailView(city: city, moment: store.now().addingTimeInterval(offsetHours * 3_600), offsetHours: offsetHours, bottomPadding: 40) {
+                detailCity = nil
+            }
+            .environment(store)
+            .navigationTransition(.zoom(sourceID: city.id, in: zoom))
+        }
+        .onAppear(perform: applyDemo)
+    }
+
+    // MARK: Bands
+
+    private func stack(moment: Date, size: CGSize, safe: EdgeInsets) -> some View {
+        let cities = store.cities
+        let selectedIndex = cities.firstIndex { $0.id == selectedID } ?? 0
+        let bottomReserve = barHeight + max(safe.bottom, 12) + 12
+        let available = size.height + safe.bottom - bottomReserve
+        var heights = BandLayout.heights(count: cities.count, selected: selectedIndex, available: available)
+        heights[0] += safe.top
+        heights[heights.count - 1] += bottomReserve
+        let fits = heights.reduce(0, +) <= size.height + safe.top + safe.bottom + 1
+
+        return ScrollView(.vertical) {
+            VStack(spacing: 0) {
+                ForEach(Array(cities.enumerated()), id: \.element.id) { index, city in
+                    BandView(
+                        city: city,
+                        forecast: store.forecasts[city.id],
+                        moment: moment,
+                        unit: store.unit,
+                        isExpanded: index == selectedIndex,
+                        height: heights[index],
+                        topInset: index == 0 ? safe.top : 0,
+                        bottomInset: index == cities.count - 1 ? bottomReserve : 0,
+                        isLoading: store.loading.contains(city.id),
+                        namespace: bands
+                    )
+                    .matchedTransitionSource(id: city.id, in: zoom)
+                    .onTapGesture { tap(city, isExpanded: index == selectedIndex) }
+                    .contextMenu { menu(for: city, index: index) }
+                }
+            }
+        }
+        .scrollDisabled(fits)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .refreshable { await store.refreshAll(force: true) }
+        .sensoryFeedback(.selection, trigger: selectedID)
+    }
+
+    private func tap(_ city: City, isExpanded: Bool) {
+        if isExpanded {
+            detailCity = city
+        } else {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) { selectedID = city.id }
+        }
+    }
+
+    @ViewBuilder
+    private func menu(for city: City, index: Int) -> some View {
+        Button("Show forecast", systemImage: "sun.horizon") { detailCity = city }
+        if index > 0 && !city.isCurrentLocation {
+            Button("Move to top", systemImage: "arrow.up.to.line") {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { store.makeFirst(city.id) }
+            }
+        }
+        Button(city.isCurrentLocation ? "Stop using location" : "Remove", systemImage: "trash", role: .destructive) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { store.remove(city.id) }
+        }
+    }
+
+    // MARK: Bar
+
+    private var bottomBar: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                TimeScrubber(
+                    offsetHours: $offsetHours,
+                    now: store.now(),
+                    homeCity: store.cities.first,
+                    homeForecast: store.cities.first.flatMap { store.forecasts[$0.id] }
+                )
+                .glassEffect(.regular, in: .capsule)
+
+                Button {
+                    showingManager = true
+                } label: {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: barHeight, height: barHeight)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Cities and settings")
+            }
+        }
+    }
+
+    private func applyDemo() {
+        guard !appliedDemo, let demo = store.demo else { return }
+        appliedDemo = true
+        offsetHours = demo.offsetHours
+        if store.cities.indices.contains(demo.selected) {
+            selectedID = store.cities[demo.selected].id
+            if demo.opensDetail { detailCity = store.cities[demo.selected] }
+        }
+    }
+}
+
+/// The first screen, before any city is saved.
+struct EmptySkyView: View {
+    @Binding var showingManager: Bool
+    @Environment(CityStore.self) private var store
+
+    var body: some View {
+        let hour = Double(LocalTime.hourOfDay(Date(), in: .current))
+        let sky = SkyState.make(
+            sunAltitude: 50 * sin((hour - 6) / 24 * 2 * .pi), solarHour: hour,
+            moonAltitude: 30, moonPhase: 0.4, moonHour: hour - 6,
+            cloudCover: 0.2, rain: 0, snow: 0, fog: 0, thunder: 0, wind: 6, seed: 0.42
+        )
+        ZStack {
+            SkyView(state: sky).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 14) {
+                Spacer()
+                Text("Horizon")
+                    .font(.alloDisplay(64, .extraLight))
+                    .kerning(-2)
+                Text("Every city you care about,\npainted as its own sky.")
+                    .font(.allo(21, .light, relativeTo: .title3))
+                    .opacity(0.9)
+                Spacer()
+                VStack(spacing: 10) {
+                    Button {
+                        store.usesCurrentLocation = true
+                    } label: {
+                        Label("Use my location", systemImage: "location.fill")
+                            .font(.allo(17, .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.glassProminent)
+                    Button {
+                        showingManager = true
+                    } label: {
+                        Label("Search for a city", systemImage: "magnifyingglass")
+                            .font(.allo(17, .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.glass)
+                }
+                .padding(.bottom, 20)
+            }
+            .padding(.horizontal, 28)
+            .foregroundStyle(sky.prefersLightText ? Color.nightInk : Color.dayInk)
+        }
+    }
+}

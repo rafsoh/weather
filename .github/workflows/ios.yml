@@ -1,0 +1,159 @@
+name: iOS build
+
+# Compiles Horizon for the simulator and takes screenshots of the demo layouts.
+# On a pull request from this repository the screenshots are pushed to the ci-screenshots
+# branch (pr-<number>/) and shown in one comment that is kept up to date.
+on:
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and screenshot
+    if: github.repository == 'rafsoh/weather'
+    # The same Xcode image Dime and Sheets use. macOS runners are free for public repositories.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select newest Xcode
+        run: scripts/select_xcode.sh
+
+      - name: Install XcodeGen
+        env:
+          XCODEGEN_PREFIX: ${{ runner.tool_cache }}/weather-xcodegen/2.49.0
+        run: scripts/install_xcodegen.sh
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          def version(key):
+              m = re.search(r"\.iOS-(\d+)-(\d+)", key)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          for runtime in sorted(data, key=version, reverse=True):
+              phones = [d for d in data[runtime] if d["name"].startswith("iPhone") and "Duo" not in d["name"]]
+              pro = [d for d in phones if "Pro" in d["name"] and "Max" not in d["name"]]
+              if phones:
+                  print((pro or phones)[0]["udid"]); break
+          ')
+          if [ -z "$UDID" ]; then echo "::error::No iPhone simulator found"; exit 1; fi
+          xcrun simctl list devices | grep "$UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+
+      - name: Build
+        run: |
+          status=0
+          xcodebuild build \
+            -project Weather.xcodeproj \
+            -scheme Weather \
+            -configuration Debug \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            > xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning: .*(deprecated|unused)|\*\* BUILD" xcodebuild.log | sort -u | head -80 || true
+          if [ "$status" -ne 0 ]; then
+            # Annotations for each compiler error, so they show on the pull request.
+            grep -E "^/.*:[0-9]+:[0-9]+: error:" xcodebuild.log | sort -u | head -40 | while IFS= read -r line; do
+              file=$(echo "$line" | cut -d: -f1); row=$(echo "$line" | cut -d: -f2); message=$(echo "$line" | cut -d: -f5-)
+              echo "::error file=${file#"$GITHUB_WORKSPACE"/},line=${row}::${message}"
+            done
+            tail -60 xcodebuild.log
+          fi
+          exit "$status"
+
+      - name: Take screenshots
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name "*.app" -path "*iphonesimulator*" | head -1)
+          scripts/ci_screenshots.sh "$APP" screenshots
+
+      - name: Show results on the pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p screenshots
+          if [ -f xcodebuild.log ]; then
+            grep -E "error:|warning:" xcodebuild.log | sort -u | head -200 > screenshots/build-diagnostics.txt || true
+          fi
+          folder="pr-$PR"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          work=$(mktemp -d)
+          if git ls-remote --exit-code "$remote" refs/heads/ci-screenshots > /dev/null; then
+            git clone -q --depth 1 --branch ci-screenshots "$remote" "$work"
+          else
+            git init -q -b ci-screenshots "$work"
+            git -C "$work" remote add origin "$remote"
+          fi
+          rm -rf "${work:?}/$folder"
+          mkdir -p "$work/$folder"
+          cp screenshots/* "$work/$folder/" 2>/dev/null || true
+          git -C "$work" add -A
+          git -C "$work" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Screenshots for #$PR at ${HEAD_SHA:0:7}" || true
+          git -C "$work" push -q origin ci-screenshots
+          commit=$(git -C "$work" rev-parse HEAD)
+          ls screenshots/*.png > /dev/null 2>&1 || { echo "No screenshots"; exit 0; }
+
+          python3 - "$work/$folder" "$commit" > comment.md <<'PY'
+          import os, sys
+          folder, commit = sys.argv[1], sys.argv[2]
+          repo, pr, head = os.environ["REPO"], os.environ["PR"], os.environ["HEAD_SHA"]
+          names = sorted(n for n in os.listdir(folder) if n.endswith(".png"))
+          print("<!-- ci-screenshots -->")
+          print(f"### Screenshots at {head[:7]}\n")
+          print("<table>")
+          for i in range(0, len(names), 4):
+              print("<tr>")
+              for name in names[i:i + 4]:
+                  url = f"https://raw.githubusercontent.com/{repo}/{commit}/pr-{pr}/{name}"
+                  print(f'<td align="center" valign="top"><img src="{url}" width="200"><br><sub>{name[:-4]}</sub></td>')
+              print("</tr>")
+          print("</table>")
+          PY
+
+          existing=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- ci-screenshots -->")) | .id' | head -1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@comment.md > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null
+          fi
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
