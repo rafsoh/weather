@@ -70,7 +70,7 @@ jobs:
         run: scripts/select_xcode.sh
 
       - name: Cache XcodeGen
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         timeout-minutes: 5
         with:
           path: ${{ runner.tool_cache }}/weather-xcodegen
