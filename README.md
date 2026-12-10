@@ -82,13 +82,15 @@ Forecasts and place search come from [Open-Meteo](https://open-meteo.com/), whic
 
 ## TestFlight
 
-Pushes to `main` that change the app, and manual runs of the TestFlight workflow, archive Weather and upload it to App Store Connect app `6845756138` (`com.rafaelsoh.weather`, team `5UNNTHMF44`). Pull requests do not upload. The workflow is limited to `github.repository == 'rafsoh/weather'`, so a fork never receives the signing secrets.
+Pushes to `main` that change the app, and manual runs of the TestFlight workflow, archive Horizon and upload it to App Store Connect app `6845756138` (`com.rafaelsoh.weather`, display name Horizon, team `5UNNTHMF44`). Pull requests do not upload. The workflow is limited to `github.repository == 'rafsoh/weather'`, so a fork never receives the signing secrets.
 
-The runner is a GitHub-hosted `macos-26` machine. It selects the newest stable Xcode on that image. App Store Connect currently accepts the iOS 26 SDK (Xcode 26 or later). The iOS 27 SDK is not required until April 2027.
+The upload job runs on the self-hosted `xcode-27` runner, the same label Sheets uses. A runner is registered to one repository, so this repo needs its own runner with that label on the Mac that builds Sheets. The job selects the newest stable Xcode there. Horizon deploys to iOS 26, and App Store Connect accepts that SDK.
+
+`ITSAppUsesNonExemptEncryption` is `false`. `NSLocationWhenInUseUsageDescription` is set because the app requests location while it is in use. `PrivacyInfo.xcprivacy` declares UserDefaults (reason CA92.1), which the app uses to store cities and settings. The app icon is a 1024×1024 PNG with no alpha channel.
 
 The uploaded build number is one higher than the newest TestFlight build for that marketing version, and one higher than `CURRENT_PROJECT_VERSION` when the version is unchanged. The project stays at marketing version `1.0` and build `1`. The chosen number is passed to `xcodebuild` and is not committed.
 
-Signing uses the App Store Connect API key with `-allowProvisioningUpdates`. `ITSAppUsesNonExemptEncryption` is `false`, so the upload does not stop to ask about export compliance.
+Signing uses the App Store Connect API key with `-allowProvisioningUpdates`. Export compliance is already answered in Info.plist, so the upload does not stop to ask.
 
 Repository secrets:
 

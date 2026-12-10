@@ -7,6 +7,9 @@ options:
   groupSortPosition: top
   developmentLanguage: en
   xcodeVersion: "26.0"
+  fileTypes:
+    xcprivacy:
+      buildPhase: resources
 settings:
   base:
     DEVELOPMENT_TEAM: 5UNNTHMF44

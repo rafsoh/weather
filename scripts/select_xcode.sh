@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Use the newest stable Xcode on this GitHub-hosted runner.
-# App Store Connect accepts uploads built with Xcode 26 or later and the
-# iOS 26 SDK. The iOS 27 SDK is not required until April 2027, and this
-# public repo does not use the xcode-27 runner.
+# Use the newest stable Xcode on the runner.
+# TestFlight uses the xcode-27 runner, the same label as Sheets. Screenshots
+# on the GitHub-hosted image use this script too, so the floor stays the
+# iOS 26 SDK that Horizon deploys to. App Store Connect accepts that SDK.
 set -euo pipefail
 
 XCODE=$(python3 - <<'PY'
