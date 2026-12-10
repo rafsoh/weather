@@ -41,14 +41,14 @@ final class WeatherViewModelTests: XCTestCase {
 
         await model.load()
 
-        let city = await model.cityName
-        let temperature = await model.temperatureText
-        let accessibility = await model.temperatureAccessibilityLabel
-        let symbol = await model.conditionSymbolName
-        let label = await model.conditionLabel
-        let showsSample = await model.showsSampleNotice
-        let hourly = await model.hourly
-        let error = await model.errorMessage
+        let city = model.cityName
+        let temperature = model.temperatureText
+        let accessibility = model.temperatureAccessibilityLabel
+        let symbol = model.conditionSymbolName
+        let label = model.conditionLabel
+        let showsSample = model.showsSampleNotice
+        let hourly = model.hourly
+        let error = model.errorMessage
 
         XCTAssertEqual(city, "San Francisco")
         XCTAssertEqual(temperature, "16°")
@@ -80,9 +80,9 @@ final class WeatherViewModelTests: XCTestCase {
 
         await model.load()
 
-        let hourly = await model.hourly
-        let showsSample = await model.showsSampleNotice
-        let temperature = await model.temperatureText
+        let hourly = model.hourly
+        let showsSample = model.showsSampleNotice
+        let temperature = model.temperatureText
         XCTAssertEqual(hourly.map(\.timeText), ["1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM"])
         XCTAssertEqual(hourly.map(\.temperatureText), ["13°", "14°", "15°", "16°", "17°", "18°"])
         XCTAssertFalse(showsSample)
@@ -108,8 +108,8 @@ final class WeatherViewModelTests: XCTestCase {
         let model = WeatherViewModel(service: UnavailableWeatherService(), locale: locale)
         await model.load()
 
-        let message = await model.errorMessage
-        let snapshot = await model.snapshot
+        let message = model.errorMessage
+        let snapshot = model.snapshot
         XCTAssertNil(snapshot)
         XCTAssertEqual(message, WeatherViewModel.unavailableMessage)
     }
@@ -118,7 +118,7 @@ final class WeatherViewModelTests: XCTestCase {
         let model = WeatherViewModel(service: FailingWeatherService(), locale: locale)
         await model.load()
 
-        let message = await model.errorMessage
+        let message = model.errorMessage
         XCTAssertEqual(message, WeatherViewModel.loadFailedMessage)
     }
 
