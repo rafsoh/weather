@@ -25,7 +25,7 @@ struct HorizonView: View {
                     if store.cities.isEmpty {
                         EmptySkyView(showingManager: $showingManager)
                     } else if store.cities.count == 1, let city = store.cities.first {
-                        CityDetailView(city: city, moment: moment, offsetHours: offsetHours, bottomPadding: barHeight + safe.bottom + (dismissedAddHint ? 24 : 84), onClose: nil)
+                        CityDetailView(city: city, moment: moment, offsetHours: offsetHours, bottomPadding: barHeight + safe.bottom + (dismissedAddHint ? 24 : 84), topPadding: safe.top, onClose: nil)
                     } else {
                         stack(moment: moment, size: proxy.size, safe: safe)
                     }

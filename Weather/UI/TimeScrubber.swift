@@ -32,8 +32,8 @@ struct TimeScrubber: View {
                 ZStack(alignment: .leading) {
                     Capsule()
                         .fill(trackGradient)
-                        .frame(height: 6)
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
+                        .frame(height: 8)
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
                     ticks(width: width)
                     Circle()
                         .fill(.white)
@@ -99,14 +99,23 @@ struct TimeScrubber: View {
         withAnimation(.snappy) { offsetHours = 0 }
     }
 
+    /// Daylight across the next 48 hours for the first city: warm light by day, a glow at sunrise
+    /// and sunset, deep blue at night. Softer than the sky itself so the bar stays calm.
     private var trackGradient: LinearGradient {
         guard let homeCity else {
-            return LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.15)], startPoint: .leading, endPoint: .trailing)
+            return LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
         }
-        let stops = stride(from: 0.0, through: Self.range, by: 2).map { hour -> Gradient.Stop in
-            let sky = SkyState.make(city: homeCity, forecast: homeForecast, at: now.addingTimeInterval(hour * 3_600))
-            let color = sky.zenith * 0.45 + sky.horizon * 0.55
-            return Gradient.Stop(color: Color(color), location: hour / Self.range)
+        let night = SIMD3<Float>(0.20, 0.25, 0.46)
+        let day = SIMD3<Float>(1.0, 0.97, 0.88)
+        let dusk = SIMD3<Float>(1.0, 0.58, 0.36)
+        let stops = stride(from: 0.0, through: Self.range, by: 1).map { hour -> Gradient.Stop in
+            let date = now.addingTimeInterval(hour * 3_600)
+            let altitude = Float(Astronomy.sun(at: date, latitude: homeCity.latitude, longitude: homeCity.longitude).altitude)
+            let daylight = SkyState.smooth(-6, 6, altitude)
+            let twilight = max(0, 1 - abs(altitude) / 7)
+            var rgb = night + (day - night) * daylight
+            rgb += (dusk - rgb) * twilight * 0.8
+            return Gradient.Stop(color: Color(rgb, opacity: Double(0.55 + 0.4 * daylight)), location: hour / Self.range)
         }
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
@@ -117,11 +126,11 @@ struct TimeScrubber: View {
             for hour in stride(from: 0, through: Int(Self.range), by: 1) {
                 let date = now.addingTimeInterval(Double(hour) * 3_600)
                 let local = LocalTime.hourOfDay(date, in: tz)
-                guard local % 6 == 0 else { continue }
+                guard local == 0, hour > 0 else { continue }
+                // A small mark at each midnight, above the track, so days are easy to count.
                 let x = CGFloat(Double(hour) / Self.range) * size.width
-                let tall: CGFloat = local == 0 ? 16 : 9
-                let rect = CGRect(x: x - 0.5, y: size.height / 2 - tall / 2, width: 1, height: tall)
-                context.fill(Path(rect), with: .color(.white.opacity(local == 0 ? 0.55 : 0.3)))
+                let rect = CGRect(x: x - 0.75, y: size.height / 2 - 13, width: 1.5, height: 6)
+                context.fill(Path(roundedRect: rect, cornerRadius: 0.75), with: .color(.white.opacity(0.6)))
             }
         }
         .allowsHitTesting(false)

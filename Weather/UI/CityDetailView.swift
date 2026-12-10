@@ -6,6 +6,8 @@ struct CityDetailView: View {
     var moment: Date
     var offsetHours: Double
     var bottomPadding: CGFloat
+    /// Extra room at the top when the view is drawn under the status bar.
+    var topPadding: CGFloat = 0
     var onClose: (() -> Void)?
 
     @Environment(CityStore.self) private var store
@@ -28,7 +30,7 @@ struct CityDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     header(forecast: forecast)
-                        .padding(.top, 36)
+                        .padding(.top, 36 + topPadding)
                         .padding(.bottom, 120)
                         .padding(.horizontal, 10)
 

@@ -58,12 +58,6 @@ struct HourlyChart: View {
             return CGPoint(x: x, y: bottom - CGFloat(t) * (bottom - top))
         }
 
-        // Night shading behind the hours without sun.
-        for (index, hour) in hours.enumerated() where !hour.isDay {
-            let rect = CGRect(x: column * CGFloat(index), y: 52, width: column + 0.5, height: chartHeight - 52)
-            context.fill(Path(rect), with: .color(.black.opacity(0.08)))
-        }
-
         // Rain chance as soft bars along the floor.
         for (index, hour) in hours.enumerated() where hour.precipitationProbability >= 5 {
             let h = CGFloat(hour.precipitationProbability / 100) * 26
@@ -92,9 +86,15 @@ struct HourlyChart: View {
         let first = CGPoint(x: point(0).x, y: 0)
         let last = CGPoint(x: point(hours.count - 1).x, y: 0)
 
+        // The area under the line takes the line's colors and fades to nothing toward the floor.
         context.drawLayer { layer in
-            layer.opacity = 0.22
+            layer.opacity = 0.4
             layer.fill(fill, with: .linearGradient(gradient, startPoint: first, endPoint: last))
+            layer.blendMode = .destinationOut
+            layer.fill(
+                Path(CGRect(x: 0, y: 0, width: size.width, height: size.height)),
+                with: .linearGradient(Gradient(colors: [.clear, .black]), startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: bottom + 10))
+            )
         }
         context.stroke(line, with: .linearGradient(gradient, startPoint: first, endPoint: last), style: StrokeStyle(lineWidth: 3, lineCap: .round))
 
