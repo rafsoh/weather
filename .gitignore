@@ -1,0 +1,37 @@
+# macOS
+.DS_Store
+
+# Xcode user state. Weather.xcodeproj itself is committed so the app opens without XcodeGen.
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+DerivedData/
+build/
+*.xcarchive
+
+# Swift Package Manager (this app has no package dependencies)
+.build/
+.swiftpm/
+Package.resolved
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets and local env
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+
+# Test results
+*.xcresult
