@@ -190,7 +190,7 @@ def failure_summary(log: str) -> str:
         line
         for line in lines
         if re.search(
-            r"error:|EXPORT FAILED|ARCHIVE FAILED|closed for new build|previously approved version|Redundant Binary|already been used|Cloud signing|maximum number of certificates",
+            r"error:|EXPORT FAILED|ARCHIVE FAILED|closed for new build|previously approved version|Redundant Binary|already been used|already taken|Cloud signing|maximum number of certificates",
             line,
             re.I,
         )
@@ -513,6 +513,21 @@ def builds_url(version: str) -> str:
     )
 
 
+def uploads_url(version: str) -> str:
+    """Build uploads for this version, including ones still being processed.
+
+    /v1/builds only lists a build after processing has accepted it, so a
+    second run started while an upload is processing would pick the same number.
+    """
+    version_parts(version)
+    quoted = urllib.parse.quote(version, safe="")
+    return (
+        f"{API_ROOT}/v1/apps/{APP_ID}/buildUploads"
+        f"?filter[cfBundleShortVersionString]={quoted}"
+        "&fields[buildUploads]=cfBundleVersion,state&limit=200"
+    )
+
+
 def versions_url() -> str:
     return (
         f"{API_ROOT}/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS"
@@ -584,6 +599,18 @@ def versions_from_payload(payload: dict) -> list[tuple[str, str]]:
     return found
 
 
+def upload_numbers_from_payload(payload: dict) -> list[int]:
+    """Build numbers of uploads that did not fail. A failed upload leaves its number free."""
+    numbers = []
+    for item in payload.get("data") or []:
+        attrs = item.get("attributes") or {}
+        state = (attrs.get("state") or {}).get("state")
+        text = str(attrs.get("cfBundleVersion") or "").strip()
+        if state != "FAILED" and text.isdigit():
+            numbers.append(int(text))
+    return numbers
+
+
 def latest_build(numbers: list[int]) -> int:
     return max(numbers) if numbers else 0
 
@@ -592,6 +619,8 @@ def collect_build_numbers(version: str, token: str, fetch=fetch_json) -> list[in
     numbers: list[int] = []
     for page in iter_pages(builds_url(version), token, fetch):
         numbers.extend(build_numbers_from_payload(page))
+    for page in iter_pages(uploads_url(version), token, fetch):
+        numbers.extend(upload_numbers_from_payload(page))
     return numbers
 
 
@@ -909,6 +938,13 @@ def _self_test() -> None:
                 "data": [{"attributes": {"version": "4"}}],
                 "links": {},
             },
+            uploads_url("1.0"): {
+                "data": [
+                    {"attributes": {"cfBundleVersion": "9", "state": {"state": "PROCESSING"}}},
+                    {"attributes": {"cfBundleVersion": "12", "state": {"state": "FAILED"}}},
+                ],
+                "links": {},
+            },
             versions_url(): {
                 "data": [{"attributes": {"versionString": "1.0", "appStoreState": "PREPARE_FOR_SUBMISSION"}}],
                 "links": {},
@@ -923,8 +959,8 @@ def _self_test() -> None:
             return pages[url]
 
         numbers = collect_build_numbers("1.0", "token", fetch)
-        _assert_eq(latest_build(numbers), 6, "paginated latest")
-        _assert_eq(next_build_number(latest_build(numbers), 6, True), 7, "plan from pages")
+        _assert_eq(latest_build(numbers), 9, "paginated latest includes an upload still processing")
+        _assert_eq(next_build_number(latest_build(numbers), 6, True), 10, "plan from pages")
 
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import threading
