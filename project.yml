@@ -92,6 +92,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rafaelsoh.weather.tests
         GENERATE_INFOPLIST_FILE: YES
+        # XcodeGen derives the host path from the target name. The app's PRODUCT_NAME is Horizon.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Horizon.app/Horizon
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 5UNNTHMF44
 schemes:
