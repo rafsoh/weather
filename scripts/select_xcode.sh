@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Use the newest stable Xcode on this GitHub-hosted runner.
-# App Store Connect accepts uploads built with Xcode 26 or later and the
-# iOS 26 SDK. The iOS 27 SDK is not required until April 2027, and this
-# public repo does not use the xcode-27 runner.
+# Use the newest stable Xcode on the runner.
+# TestFlight uses the xcode-27 runner, the same label as Sheets. Screenshots
+# on the GitHub-hosted image use this script too, so the floor stays the
+# iOS 26 SDK that Horizon deploys to. App Store Connect accepts that SDK.
 set -euo pipefail
 
 XCODE=$(python3 - <<'PY'
@@ -11,13 +11,22 @@ import sys
 
 apps = [
     path
-    for path in pathlib.Path("/Applications").glob("Xcode_*.app")
-    if "beta" not in path.name.lower()
+    for path in [*pathlib.Path("/Applications").glob("Xcode_*.app"), pathlib.Path("/Applications/Xcode.app")]
+    if "beta" not in path.name.lower() and path.is_dir()
 ]
 
 
 def version(path: pathlib.Path):
-    stem = path.name.removeprefix("Xcode_").removesuffix(".app")
+    if path.name == "Xcode.app":
+        # The App Store name has no version. Read it from the bundle.
+        try:
+            import plistlib
+            with open(path / "Contents/Info.plist", "rb") as handle:
+                stem = plistlib.load(handle)["CFBundleShortVersionString"]
+        except Exception:
+            return None
+    else:
+        stem = path.name.removeprefix("Xcode_").removesuffix(".app")
     parts = []
     for piece in stem.split("."):
         if not piece.isdigit():
@@ -41,7 +50,15 @@ if [ -z "${XCODE}" ] || [ ! -d "${XCODE}" ]; then
 fi
 
 echo "Using $XCODE"
-sudo xcode-select -s "$XCODE/Contents/Developer"
+# GitHub-hosted runners allow passwordless sudo. A self-hosted Mac does not, so
+# select Xcode for the rest of the job with DEVELOPER_DIR instead.
+export DEVELOPER_DIR="$XCODE/Contents/Developer"
+if [ -n "${GITHUB_ENV:-}" ]; then
+  echo "DEVELOPER_DIR=${DEVELOPER_DIR}" >> "$GITHUB_ENV"
+fi
+if sudo -n true 2>/dev/null; then
+  sudo xcode-select -s "$DEVELOPER_DIR"
+fi
 xcodebuild -version
 
 sdk=$(xcrun --sdk iphoneos --show-sdk-version)

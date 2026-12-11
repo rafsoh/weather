@@ -1,6 +1,6 @@
 name: TestFlight
 
-# Archives Weather and uploads it to TestFlight after a merge to main.
+# Archives Horizon and uploads it to TestFlight after a merge to main.
 # pull_request is not a trigger. This is a public repository, and a pull request
 # from a fork must not receive the App Store Connect secrets.
 on:
@@ -53,10 +53,10 @@ jobs:
     name: Archive and upload to TestFlight
     needs: prepare
     if: needs.prepare.result == 'success' && github.repository == 'rafsoh/weather'
-    # GitHub-hosted. The public repo does not use the xcode-27 runner.
-    # Xcode 26.6 on this image ships the iOS 26 SDK, which App Store Connect accepts.
-    # A job cancelled because no hosted runner was acquired is retried with another push.
-    runs-on: macos-26
+    # Same self-hosted runner as Sheets. GitHub-hosted macos-26 has failed to
+    # acquire a runner under capacity limits. The label is per repository, so
+    # rafsoh/weather needs its own xcode-27 runner on that Mac.
+    runs-on: xcode-27
     timeout-minutes: 90
 
     steps:
@@ -87,9 +87,9 @@ jobs:
         timeout-minutes: 5
         run: xcodegen generate
 
-      - name: Check export compliance
+      - name: Check App Store metadata
         timeout-minutes: 2
-        run: python3 scripts/testflight_ci.py check-encryption --plist Weather/Info.plist --project-yml project.yml
+        run: python3 scripts/testflight_ci.py check-encryption --plist Weather/Info.plist --project-yml project.yml --icon Weather/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png --privacy Weather/PrivacyInfo.xcprivacy
 
       - name: Build and run tests
         timeout-minutes: 25

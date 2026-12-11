@@ -126,8 +126,12 @@ cleanup() {
   fi
   # Daemons xcodebuild leaves behind keep the job in "Complete job" until the
   # workflow timeout. This runner is dedicated to the job.
-  killall xcodebuild altool iTMSTransporter Simulator 2>/dev/null
-  xcrun simctl shutdown all >/dev/null 2>&1
+  # A self-hosted runner is someone's own Mac, so leave their Xcode and
+  # Simulator alone. run_bounded.py already reaps altool and iTMSTransporter.
+  if [ "${RUNNER_ENVIRONMENT:-}" != "self-hosted" ]; then
+    killall xcodebuild altool iTMSTransporter Simulator 2>/dev/null
+    xcrun simctl shutdown all >/dev/null 2>&1
+  fi
   exit 0
 }
 

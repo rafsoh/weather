@@ -190,7 +190,7 @@ def failure_summary(log: str) -> str:
         line
         for line in lines
         if re.search(
-            r"error:|EXPORT FAILED|ARCHIVE FAILED|closed for new build|previously approved version|Redundant Binary|already been used|Cloud signing|maximum number of certificates",
+            r"error:|EXPORT FAILED|ARCHIVE FAILED|closed for new build|previously approved version|Redundant Binary|already been used|already taken|Cloud signing|maximum number of certificates",
             line,
             re.I,
         )
@@ -331,6 +331,70 @@ def project_yml_encryption_is_false(text: str) -> bool:
     raise ValueError("ITSAppUsesNonExemptEncryption is missing from project.yml")
 
 
+def plist_string(text: str, key: str) -> str | None:
+    match = re.search(rf"<key>{re.escape(key)}</key>\s*<string>\s*(.*?)\s*</string>", text, re.S)
+    if not match:
+        return None
+    value = match.group(1).strip()
+    return value or None
+
+
+def location_usage_present(plist_text: str) -> bool:
+    return plist_string(plist_text, "NSLocationWhenInUseUsageDescription") is not None
+
+
+def project_yml_location_usage_present(text: str) -> bool:
+    match = re.search(r"(?m)^[ \t]*NSLocationWhenInUseUsageDescription:[ \t]*(.+?)\s*$", text)
+    if not match:
+        return False
+    value = match.group(1).strip().strip("\"'")
+    return bool(value) and value.lower() not in {"false", "null", "~"}
+
+
+def privacy_manifest_declares_user_defaults(text: str) -> bool:
+    return "NSPrivacyAccessedAPICategoryUserDefaults" in text and "<string>CA92.1</string>" in text
+
+
+def icon_is_app_store_png(data: bytes, label: str = "AppIcon.png") -> None:
+    """Reject an icon App Store Connect will not accept.
+
+    The store icon has to be a 1024x1024 8-bit RGB PNG with no alpha channel.
+    """
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not data.startswith(signature):
+        raise ValueError(f"{label} is not a PNG")
+    index = len(signature)
+    saw_header = False
+    while index + 8 <= len(data):
+        length = int.from_bytes(data[index : index + 4], "big")
+        tag = data[index + 4 : index + 8]
+        start = index + 8
+        end = start + length
+        if end + 4 > len(data):
+            raise ValueError(f"{label} is truncated")
+        chunk = data[start:end]
+        if tag == b"IHDR":
+            if len(chunk) < 13:
+                raise ValueError(f"{label} has a short image header")
+            width = int.from_bytes(chunk[0:4], "big")
+            height = int.from_bytes(chunk[4:8], "big")
+            bit_depth = chunk[8]
+            color_type = chunk[9]
+            if width != 1024 or height != 1024 or bit_depth != 8 or color_type != 2:
+                raise ValueError(
+                    f"{label} must be a 1024x1024 8-bit RGB PNG with no alpha channel "
+                    f"(got {width}x{height}, bit depth {bit_depth}, color type {color_type})"
+                )
+            saw_header = True
+        elif tag == b"tRNS":
+            raise ValueError(f"{label} has transparency, which App Store Connect rejects")
+        elif tag == b"IEND":
+            break
+        index = end + 4
+    if not saw_header:
+        raise ValueError(f"{label} is missing an image header")
+
+
 def _der_len(data: bytes, index: int) -> tuple[int, int]:
     if index >= len(data):
         raise ValueError("truncated DER")
@@ -449,6 +513,21 @@ def builds_url(version: str) -> str:
     )
 
 
+def uploads_url(version: str) -> str:
+    """Build uploads for this version, including ones still being processed.
+
+    /v1/builds only lists a build after processing has accepted it, so a
+    second run started while an upload is processing would pick the same number.
+    """
+    version_parts(version)
+    quoted = urllib.parse.quote(version, safe="")
+    return (
+        f"{API_ROOT}/v1/apps/{APP_ID}/buildUploads"
+        f"?filter[cfBundleShortVersionString]={quoted}"
+        "&fields[buildUploads]=cfBundleVersion,state&limit=200"
+    )
+
+
 def versions_url() -> str:
     return (
         f"{API_ROOT}/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS"
@@ -520,6 +599,27 @@ def versions_from_payload(payload: dict) -> list[tuple[str, str]]:
     return found
 
 
+def upload_state(value: object) -> str:
+    """BuildUpload.state is a string. A nested ``{"state": "..."}`` is accepted too."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        inner = value.get("state")
+        return inner if isinstance(inner, str) else ""
+    return ""
+
+
+def upload_numbers_from_payload(payload: dict) -> list[int]:
+    """Build numbers of uploads that did not fail. A failed upload leaves its number free."""
+    numbers = []
+    for item in payload.get("data") or []:
+        attrs = item.get("attributes") or {}
+        text = str(attrs.get("cfBundleVersion") or "").strip()
+        if upload_state(attrs.get("state")) != "FAILED" and text.isdigit():
+            numbers.append(int(text))
+    return numbers
+
+
 def latest_build(numbers: list[int]) -> int:
     return max(numbers) if numbers else 0
 
@@ -528,6 +628,8 @@ def collect_build_numbers(version: str, token: str, fetch=fetch_json) -> list[in
     numbers: list[int] = []
     for page in iter_pages(builds_url(version), token, fetch):
         numbers.extend(build_numbers_from_payload(page))
+    for page in iter_pages(uploads_url(version), token, fetch):
+        numbers.extend(upload_numbers_from_payload(page))
     return numbers
 
 
@@ -616,9 +718,21 @@ def cmd_check_encryption(args: argparse.Namespace) -> None:
     project = Path(args.project_yml).read_text()
     if not encryption_is_false(plist) or not project_yml_encryption_is_false(project):
         raise ValueError(
-            "ITSAppUsesNonExemptEncryption must stay false. Weather already declares that in Info.plist and project.yml."
+            "ITSAppUsesNonExemptEncryption must stay false. Horizon already declares that in Info.plist and project.yml."
+        )
+    if not location_usage_present(plist) or not project_yml_location_usage_present(project):
+        raise ValueError(
+            "NSLocationWhenInUseUsageDescription must be a non-empty string in Info.plist and project.yml. "
+            "Horizon requests location while it is in use."
+        )
+    icon_is_app_store_png(Path(args.icon).read_bytes(), args.icon)
+    privacy = Path(args.privacy).read_text()
+    if not privacy_manifest_declares_user_defaults(privacy):
+        raise ValueError(
+            "PrivacyInfo.xcprivacy must declare NSPrivacyAccessedAPICategoryUserDefaults with reason CA92.1."
         )
     print("Export compliance is still ITSAppUsesNonExemptEncryption=false.")
+    print("Location usage string, app icon, and UserDefaults privacy manifest are present.")
 
 
 def cmd_export_plist(args: argparse.Namespace) -> None:
@@ -824,6 +938,20 @@ def _self_test() -> None:
         if Path(written).read_text() != decode_asc_p8(real_pem):
             raise SystemExit("written key does not match")
 
+        _assert_eq(
+            upload_numbers_from_payload(
+                {
+                    "data": [
+                        {"attributes": {"cfBundleVersion": "3", "state": "COMPLETE"}},
+                        {"attributes": {"cfBundleVersion": "4", "state": "FAILED"}},
+                        {"attributes": {"cfBundleVersion": "5", "state": {"state": "PROCESSING"}}},
+                    ]
+                }
+            ),
+            [3, 5],
+            "upload states",
+        )
+
         pages = {
             builds_url("1.0"): {
                 "data": [{"attributes": {"version": "2"}}, {"attributes": {"version": "6"}}],
@@ -831,6 +959,13 @@ def _self_test() -> None:
             },
             API_ROOT + "/v1/builds?page=2": {
                 "data": [{"attributes": {"version": "4"}}],
+                "links": {},
+            },
+            uploads_url("1.0"): {
+                "data": [
+                    {"attributes": {"cfBundleVersion": "9", "state": "PROCESSING"}},
+                    {"attributes": {"cfBundleVersion": "12", "state": "FAILED"}},
+                ],
                 "links": {},
             },
             versions_url(): {
@@ -847,8 +982,8 @@ def _self_test() -> None:
             return pages[url]
 
         numbers = collect_build_numbers("1.0", "token", fetch)
-        _assert_eq(latest_build(numbers), 6, "paginated latest")
-        _assert_eq(next_build_number(latest_build(numbers), 6, True), 7, "plan from pages")
+        _assert_eq(latest_build(numbers), 9, "paginated latest includes an upload still processing")
+        _assert_eq(next_build_number(latest_build(numbers), 6, True), 10, "plan from pages")
 
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import threading
@@ -900,10 +1035,40 @@ def _self_test() -> None:
             raise SystemExit("project build number is not positive")
         if has_test_targets(live):
             print("Weather has test targets.", file=sys.stderr)
-    if not encryption_is_false((root / "Weather" / "Info.plist").read_text()):
+    plist_text = (root / "Weather" / "Info.plist").read_text()
+    project_text = (root / "project.yml").read_text()
+    if not encryption_is_false(plist_text):
         raise SystemExit("Info.plist does not keep export compliance false")
-    if not project_yml_encryption_is_false((root / "project.yml").read_text()):
+    if not project_yml_encryption_is_false(project_text):
         raise SystemExit("project.yml does not keep export compliance false")
+    if not location_usage_present(plist_text) or not project_yml_location_usage_present(project_text):
+        raise SystemExit("location usage string is missing")
+    if location_usage_present("<plist></plist>"):
+        raise SystemExit("empty plist should not count as a location string")
+    icon_path = root / "Weather" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset" / "AppIcon.png"
+    icon_is_app_store_png(icon_path.read_bytes(), str(icon_path.name))
+
+    def sample_png(color_type: int) -> bytes:
+        header = (1024).to_bytes(4, "big") + (1024).to_bytes(4, "big") + bytes([8, color_type, 0, 0, 0])
+        chunk = len(header).to_bytes(4, "big") + b"IHDR" + header + b"\x00\x00\x00\x00"
+        end = (0).to_bytes(4, "big") + b"IEND" + b"\x00\x00\x00\x00"
+        return b"\x89PNG\r\n\x1a\n" + chunk + end
+
+    icon_is_app_store_png(sample_png(2), "fixture.png")
+    try:
+        icon_is_app_store_png(sample_png(6), "alpha.png")
+        raise SystemExit("icon with an alpha channel should have failed")
+    except ValueError as exc:
+        if "alpha.png" not in str(exc):
+            raise SystemExit(f"alpha icon error lost the file name: {exc}") from exc
+    privacy_text = (root / "Weather" / "PrivacyInfo.xcprivacy").read_text()
+    if not privacy_manifest_declares_user_defaults(privacy_text):
+        raise SystemExit("PrivacyInfo.xcprivacy does not declare UserDefaults")
+    workflow = (root / ".github" / "workflows" / "testflight.yml").read_text()
+    if "runs-on: xcode-27" not in workflow or "workflow_dispatch:" not in workflow:
+        raise SystemExit("TestFlight workflow must run on xcode-27 and stay runnable by hand")
+    if re.search(r"(?m)^[ \t]*runs-on:[ \t]*macos-26[ \t]*$", workflow):
+        raise SystemExit("TestFlight still targets the hosted macos-26 runner")
 
     bounded = Path(__file__).with_name("run_bounded.py")
     result = subprocess.run([sys.executable, str(bounded), "--self-test"], check=False)
@@ -930,6 +1095,8 @@ def build_parser() -> argparse.ArgumentParser:
     encryption = sub.add_parser("check-encryption")
     encryption.add_argument("--plist", required=True)
     encryption.add_argument("--project-yml", required=True)
+    encryption.add_argument("--icon", required=True)
+    encryption.add_argument("--privacy", required=True)
     encryption.set_defaults(func=cmd_check_encryption)
 
     export = sub.add_parser("export-plist")
