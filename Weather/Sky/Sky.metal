@@ -45,19 +45,20 @@ float fbm(float2 p, int octaves) {
 }
 
 // Gradient noise, smoother and less blocky than value noise. Returns roughly 0...1.
+// Gradients come straight from hashes, with no trigonometry, since this runs many times per pixel.
+float2 gradientAt(float2 i) {
+    return float2(hash21(i), hash21(i + 19.19)) * 2.0 - 1.0;
+}
+
 float gnoise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
     float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    float a0 = hash21(i) * 6.2831853;
-    float a1 = hash21(i + float2(1.0, 0.0)) * 6.2831853;
-    float a2 = hash21(i + float2(0.0, 1.0)) * 6.2831853;
-    float a3 = hash21(i + float2(1.0, 1.0)) * 6.2831853;
-    float a = dot(float2(cos(a0), sin(a0)), f);
-    float b = dot(float2(cos(a1), sin(a1)), f - float2(1.0, 0.0));
-    float c = dot(float2(cos(a2), sin(a2)), f - float2(0.0, 1.0));
-    float d = dot(float2(cos(a3), sin(a3)), f - float2(1.0, 1.0));
-    return 0.5 + 0.9 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    float a = dot(gradientAt(i), f);
+    float b = dot(gradientAt(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(gradientAt(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(gradientAt(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 0.75 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 float gfbm(float2 p, int octaves) {
@@ -75,9 +76,9 @@ float gfbm(float2 p, int octaves) {
 }
 
 // Cloud density at a point on the cloud plane. Domain warping gives billows instead of blobs.
-float cloudDensity(float2 q, float coverage, float softness) {
-    float2 warp = float2(gfbm(q * 0.55 + 3.1, 3), gfbm(q * 0.55 + 8.7, 3)) - 0.5;
-    float shape = gfbm(q + warp * 1.1, 5);
+float cloudDensity(float2 q, float coverage, float softness, int octaves) {
+    float2 warp = float2(gfbm(q * 0.55 + 3.1, 2), gfbm(q * 0.55 + 8.7, 2)) - 0.5;
+    float shape = gfbm(q + warp * 1.1, octaves);
     float threshold = mix(0.66, 0.30, coverage);
     return smoothstep(threshold, threshold + softness, shape);
 }
@@ -221,12 +222,12 @@ float3 moonDisc(float2 q, float phase, float3 base) {
         float2 plane = float2((p.x - 0.5) * depth * 1.5, depth * 1.1);
         float2 q = plane * float2(1.0, 1.9) + float2(drift, 0.0) + seed * 17.0;
         float softness = mix(0.44, 0.24, smoothstep(0.0, 0.8, uv.y));
-        float density = sky::cloudDensity(q, cloud, softness);
+        float density = sky::cloudDensity(q, cloud, softness, 5);
 
         // Light: compare with the density a little toward the sun and a little above.
         float2 toSun = normalize(float2(sun.x - p.x, -0.9));
-        float ahead = sky::cloudDensity(q + toSun * 0.22, cloud, softness);
-        float above = sky::cloudDensity(q + float2(0.0, -0.18), cloud, softness);
+        float ahead = sky::cloudDensity(q + toSun * 0.22, cloud, softness, 3);
+        float above = sky::cloudDensity(q + float2(0.0, -0.18), cloud, softness, 3);
         float lit = clamp(0.6 + (density - ahead) * 0.9 + (density - above) * 0.6, 0.0, 1.0);
         lit = smoothstep(0.0, 1.0, lit);
         float thick = smoothstep(0.35, 1.0, density);
