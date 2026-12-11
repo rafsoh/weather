@@ -44,10 +44,8 @@ extension Color {
         self.init(.sRGB, red: Double(rgb.x), green: Double(rgb.y), blue: Double(rgb.z), opacity: opacity)
     }
 
-    /// Dark ink used on bright daytime skies.
-    static let dayInk = Color(hex: 0x0B1B2E)
-    /// Light ink used on night, storm and twilight skies.
-    static let nightInk = Color(hex: 0xF5F7FB)
+    /// Text is always white. The skies are tuned so white always reads, helped by a soft shadow.
+    static let ink = Color.white
 }
 
 /// Colors for temperatures, from deep cold to extreme heat. Used by range bars and charts.
@@ -90,5 +88,14 @@ enum TemperatureColor {
             color(celsius: low + (high - low) * Double(step) / Double(steps))
         }
         return LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+extension View {
+    /// White text with a soft, wide shadow that keeps it legible on the brightest skies.
+    func skyInk() -> some View {
+        foregroundStyle(Color.ink)
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 1)
+            .shadow(color: .black.opacity(0.12), radius: 2, y: 0.5)
     }
 }

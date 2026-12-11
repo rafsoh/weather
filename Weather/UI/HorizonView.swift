@@ -14,7 +14,6 @@ struct HorizonView: View {
     @State private var showingManager = false
     @State private var appliedDemo = false
     @AppStorage("dismissedAddCityHint") private var dismissedAddHint = false
-    @Namespace private var bands
     @Namespace private var zoom
 
     private let barHeight: CGFloat = 60
@@ -37,7 +36,7 @@ struct HorizonView: View {
                         VStack(spacing: 10) {
                             if store.cities.count == 1, !dismissedAddHint {
                                 addCityHint
-                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                                    .transition(.opacity)
                             }
                             bottomBar
                         }
@@ -87,8 +86,7 @@ struct HorizonView: View {
                         height: heights[index],
                         topInset: index == 0 ? safe.top : 0,
                         bottomInset: index == cities.count - 1 ? bottomReserve : 0,
-                        isLoading: store.loading.contains(city.id),
-                        namespace: bands
+                        isLoading: store.loading.contains(city.id)
                     )
                     .matchedTransitionSource(id: city.id, in: zoom)
                     .onTapGesture { tap(city, isExpanded: index == selectedIndex) }
@@ -107,7 +105,7 @@ struct HorizonView: View {
         if isExpanded {
             detailCity = city
         } else {
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) { selectedID = city.id }
+            withAnimation(.smooth(duration: 0.4)) { selectedID = city.id }
         }
     }
 
@@ -137,47 +135,56 @@ struct HorizonView: View {
                 )
                 .glassEffect(.regular, in: .capsule)
 
+                // A system glass button: its own glass handles the touch, so the whole circle is tappable.
                 Button {
                     showingManager = true
                 } label: {
                     Image(systemName: "list.bullet")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: barHeight, height: barHeight)
+                        .frame(width: barHeight - 16, height: barHeight - 16)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityLabel("Cities and settings")
+                .accessibilityIdentifier("cities-button")
             }
         }
     }
 
     /// Shown once someone has a single city: the app is at its best with a few skies side by side.
     private var addCityHint: some View {
-        HStack(spacing: 10) {
-            Button {
-                showingManager = true
-            } label: {
-                Label("Add another city to compare skies", systemImage: "plus")
-                    .font(.allo(15, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(.white)
-                    .padding(.leading, 16)
-                    .padding(.vertical, 12)
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    showingManager = true
+                } label: {
+                    Label("Add another city to compare skies", systemImage: "plus")
+                        .font(.allo(15, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("add-city-hint")
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { dismissedAddHint = true }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Dismiss")
+                .accessibilityIdentifier("dismiss-hint")
             }
-            .buttonStyle(.plain)
-            Button {
-                withAnimation(.snappy) { dismissedAddHint = true }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
-            .padding(.trailing, 4)
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
     private func applyDemo() {
@@ -275,7 +282,7 @@ struct EmptySkyView: View {
                 .padding(.bottom, 20)
             }
             .padding(.horizontal, 28)
-            .foregroundStyle(sky.prefersLightText ? Color.nightInk : Color.dayInk)
+            .foregroundStyle(Color.ink)
         }
     }
 }

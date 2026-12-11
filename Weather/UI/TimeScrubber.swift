@@ -20,7 +20,6 @@ struct TimeScrubber: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.allo(15, .medium, relativeTo: .subheadline))
-                    .contentTransition(.numericText())
                 Text(subtitle)
                     .font(.allo(12, .medium, relativeTo: .caption))
                     .opacity(0.7)

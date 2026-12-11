@@ -37,10 +37,50 @@ float fbm(float2 p, int octaves) {
     const float2x2 rotate = float2x2(float2(1.6, 1.2), float2(-1.2, 1.6));
     for (int i = 0; i < octaves; i++) {
         value += amplitude * noise(p);
-        p = rotate * p;
+        // The shift keeps octaves from sharing a centre, which drew a faint spiral.
+        p = rotate * p + float2(17.13, 9.71);
         amplitude *= 0.5;
     }
     return value;
+}
+
+// Gradient noise, smoother and less blocky than value noise. Returns roughly 0...1.
+// Gradients come straight from hashes, with no trigonometry, since this runs many times per pixel.
+float2 gradientAt(float2 i) {
+    return float2(hash21(i), hash21(i + 19.19)) * 2.0 - 1.0;
+}
+
+float gnoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(gradientAt(i), f);
+    float b = dot(gradientAt(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(gradientAt(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(gradientAt(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
+    return 0.5 + 0.75 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float gfbm(float2 p, int octaves) {
+    float value = 0.0;
+    float amplitude = 0.5;
+    float total = 0.0;
+    const float2x2 rotate = float2x2(float2(1.62, 1.18), float2(-1.18, 1.62));
+    for (int i = 0; i < octaves; i++) {
+        value += amplitude * gnoise(p);
+        total += amplitude;
+        p = rotate * p + float2(31.7, 11.3);
+        amplitude *= 0.5;
+    }
+    return value / total;
+}
+
+// Cloud density at a point on the cloud plane. Domain warping gives billows instead of blobs.
+float cloudDensity(float2 q, float coverage, float softness, int octaves) {
+    float2 warp = float2(gfbm(q * 0.55 + 3.1, 2), gfbm(q * 0.55 + 8.7, 2)) - 0.5;
+    float shape = gfbm(q + warp * 1.1, octaves);
+    float threshold = mix(0.66, 0.30, coverage);
+    return smoothstep(threshold, threshold + softness, shape);
 }
 
 // Thin falling streaks for one depth layer of rain. Returns brightness 0...1.
@@ -173,29 +213,45 @@ float3 moonDisc(float2 q, float phase, float3 base) {
         col += sunColor * exp(-sunDist * 26.0) * 0.35 * sun.z;
     }
 
-    // Clouds: two drifting layers of fractal noise, lit from the sun's side.
+    // Clouds, painted on a plane seen in perspective: large and soft overhead, small and flat near the
+    // horizon. Each puff is lit from the sun's side and shaded underneath; heavy cover becomes one deck
+    // that still has soft rolls in it.
     if (cloud > 0.02) {
-        float drift = time * (0.006 + abs(slant) * 0.02);
-        float2 cp = float2(p.x * 2.2 + drift, p.y * 4.2 - drift * 0.15) + seed * 13.0;
-        float base = sky::fbm(cp, 5);
-        float detail = sky::fbm(cp * 2.7 + float2(-drift * 1.7, 0.0), 4);
-        float shape = base * 0.78 + detail * 0.32;
-        float threshold = mix(0.78, 0.18, cloud);
-        float density = smoothstep(threshold, threshold + 0.22, shape);
-        if (cloud > 0.85) {
-            density = max(density, smoothstep(0.85, 1.0, cloud) * 0.9);
+        float drift = time * (0.010 + abs(slant) * 0.03);
+        float depth = 1.0 / (1.18 - min(uv.y, 1.0) * 0.98);       // 0.85 overhead, about 5 at the horizon
+        float2 plane = float2((p.x - 0.5) * depth * 1.5, depth * 1.1);
+        float2 q = plane * float2(1.0, 1.9) + float2(drift, 0.0) + seed * 17.0;
+        float softness = mix(0.44, 0.24, smoothstep(0.0, 0.8, uv.y));
+        float density = sky::cloudDensity(q, cloud, softness, 5);
+
+        // Light: compare with the density a little toward the sun and a little above.
+        float2 toSun = normalize(float2(sun.x - p.x, -0.9));
+        float ahead = sky::cloudDensity(q + toSun * 0.22, cloud, softness, 3);
+        float above = sky::cloudDensity(q + float2(0.0, -0.18), cloud, softness, 3);
+        float lit = clamp(0.6 + (density - ahead) * 0.9 + (density - above) * 0.6, 0.0, 1.0);
+        lit = smoothstep(0.0, 1.0, lit);
+        float thick = smoothstep(0.35, 1.0, density);
+        float3 cloudColor = mix(cloudShade, cloudLit, lit * (1.0 - thick * 0.45));
+
+        // Heavy cover: a deck whose underside rolls gently.
+        float deck = smoothstep(0.62, 0.98, cloud);
+        if (deck > 0.0) {
+            float rolls = sky::gfbm(float2(plane.x * 1.2 + drift * 0.6, plane.y * 3.2) + seed * 7.0, 4);
+            float3 deckColor = mix(cloudShade, cloudLit, 0.30 + 0.45 * smoothstep(0.30, 0.75, rolls) * (1.0 - uv.y * 0.35));
+            cloudColor = mix(cloudColor, deckColor, deck * (1.0 - density * 0.5));
+            density = max(density, deck);
         }
-        float2 toSun = normalize(sunPos - p + 0.0001);
-        float lightSample = sky::fbm(cp + toSun * 0.09, 4) * 0.78 + detail * 0.32;
-        float lit = clamp(0.55 + (shape - lightSample) * 5.0, 0.0, 1.0);
-        lit *= 0.75 + 0.25 * (1.0 - uv.y);
-        float3 cloudColor = mix(cloudShade, cloudLit, lit);
-        // Silver lining where thin cloud crosses the sun.
-        float lining = (1.0 - density) * density * 4.0 * exp(-sunDist * 5.0) * glow.w;
-        cloudColor += glow.rgb * lining * 0.6;
-        // Clouds thin out toward the horizon so the gradient still reads.
-        float opacity = density * (0.96 - 0.25 * smoothstep(0.6, 1.0, uv.y) * (1.0 - cloud));
-        col = mix(col, cloudColor, opacity);
+
+        // Thin edges near the sun glow with a silver lining; far clouds fade into the horizon haze.
+        float edge = density * (1.0 - density) * 4.0;
+        cloudColor += glow.rgb * edge * exp(-sunDist * 4.0) * glow.w * 0.55;
+        float haze = smoothstep(0.55, 1.0, uv.y) * 0.45;
+        cloudColor = mix(cloudColor, col, haze * (1.0 - deck * 0.6));
+
+        // At night, low cloud picks up a warm glow from city lights.
+        cloudColor += float3(0.075, 0.042, 0.032) * smoothstep(0.35, 1.0, uv.y) * (1.0 - daylight) * density;
+
+        col = mix(col, cloudColor, density);
     }
 
     // Lightning lights the whole cloud deck for a moment, now and then.

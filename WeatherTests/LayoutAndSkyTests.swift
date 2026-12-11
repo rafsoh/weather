@@ -35,12 +35,15 @@ struct SkyStateTests {
         )
     }
 
-    @Test func nightSkiesTakeWhiteText() {
-        #expect(sky(altitude: -40).prefersLightText(atY: 0.4))
+    /// Text is always white, so every sky has to stay deep enough behind it.
+    @Test func whiteTextReadsOnEverySky() {
+        for (altitude, cloud, rain) in [(50.0, 0.05, 0.0), (50, 0.5, 0), (30, 1, 0), (30, 1, 0.6), (2, 0.5, 0), (-40, 0.6, 0)] {
+            #expect(sky(altitude: altitude, cloud: cloud, rain: rain).whiteContrast(atY: 0.3) > 2.0)
+        }
     }
 
-    @Test func clearMiddayTakesDarkText() {
-        #expect(!sky(altitude: 50).prefersLightText(atY: 0.5))
+    @Test func nightSkiesAreDeep() {
+        #expect(sky(altitude: -40).whiteContrast(atY: 0.4) > 10)
     }
 
     @Test func starsOnlyAtNight() {

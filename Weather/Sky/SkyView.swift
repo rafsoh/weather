@@ -11,8 +11,11 @@ struct SkyView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// UI tests pass `-pauseSky 1` so the app goes idle between taps.
+    private static let pausedForTests = UserDefaults.standard.bool(forKey: "pauseSky")
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !isAnimating || reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: nil, paused: !isAnimating || reduceMotion || Self.pausedForTests)) { context in
             let time: Float = reduceMotion ? 0 : Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
             let sky = state
             Rectangle()
