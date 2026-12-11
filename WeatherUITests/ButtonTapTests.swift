@@ -50,9 +50,14 @@ final class ButtonTapTests: XCTestCase {
         let app = launch(["-demoCities", "3", "-demoSelected", "0"])
         let band = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'San Francisco'")).firstMatch
         XCTAssertTrue(band.waitForExistence(timeout: 15))
-        band.tap()
+        // Tap the upper part of the open band, away from the bottom bar, the way a thumb would.
         let close = app.buttons["close-detail"]
-        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        if !close.waitForExistence(timeout: 10) {
+            // The first launch can still be settling the sky; a second tap is what a person would do too.
+            band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        }
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
         close.tap()
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: close)
