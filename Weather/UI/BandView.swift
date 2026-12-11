@@ -14,34 +14,27 @@ struct BandView: View {
     var topInset: CGFloat
     var bottomInset: CGFloat
     var isLoading: Bool
-    var namespace: Namespace.ID
 
     var body: some View {
         let sky = SkyState.make(city: city, forecast: forecast, at: moment)
-        let lightText = sky.prefersLightText(atY: isExpanded ? 0.32 : 0.5)
-        let ink = lightText ? Color.nightInk : Color.dayInk
-
         ZStack(alignment: .topLeading) {
             SkyView(state: sky)
 
             Group {
                 if isExpanded {
                     expanded
-                        .transition(.opacity.combined(with: .offset(y: 10)))
                 } else {
                     collapsed
-                        .transition(.opacity)
                 }
             }
             .padding(.top, topInset)
             .padding(.bottom, bottomInset)
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .skyInk()
         }
         .frame(height: height)
         .clipped()
-        .foregroundStyle(ink)
-        .shadow(color: lightText ? .black.opacity(0.22) : .white.opacity(0.12), radius: lightText ? 10 : 6, y: lightText ? 1 : 0)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
@@ -93,8 +86,6 @@ struct BandView: View {
                 .font(.alloDisplay(big, .light))
                 .kerning(-big * 0.03)
                 .monospacedDigit()
-                .contentTransition(.numericText(value: point?.temperature ?? 0))
-                .matchedGeometryEffect(id: "temperature-\(city.id)", in: namespace, properties: .position)
                 .padding(.top, big * 0.06)
                 .frame(height: big * 1.02, alignment: .top)
 
@@ -160,8 +151,6 @@ struct BandView: View {
             Text(temperatureText)
                 .font(.alloDisplay(min(46, height * 0.48), .regular))
                 .monospacedDigit()
-                .contentTransition(.numericText(value: point?.temperature ?? 0))
-                .matchedGeometryEffect(id: "temperature-\(city.id)", in: namespace, properties: .position)
         }
         .frame(maxHeight: .infinity)
     }

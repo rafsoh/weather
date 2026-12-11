@@ -22,18 +22,9 @@ struct SkyState: Equatable {
     var cloudLit: SIMD3<Float>
     var cloudShade: SIMD3<Float>
 
-    /// True when white text reads better than dark text over the middle of this sky.
-    var prefersLightText: Bool {
-        prefersLightText(atY: 0.45)
-    }
-
-    /// Picks white or dark ink by contrast against the sky behind text sitting at `y`
-    /// (0 is the top of the band, 1 the horizon). Leans slightly toward white, which carries a soft shadow.
-    func prefersLightText(atY y: Float, x: Float = 0.3) -> Bool {
-        let background = SkyState.relativeLuminance(estimatedColor(atY: y, x: x))
-        let whiteContrast = 1.05 / (background + 0.05)
-        let darkContrast = (background + 0.05) / (SkyState.darkInkLuminance + 0.05)
-        return whiteContrast >= darkContrast * 0.85
+    /// Contrast of white text against the sky behind text sitting at `y` (0 is the top, 1 the horizon).
+    func whiteContrast(atY y: Float, x: Float = 0.3) -> Float {
+        1.05 / (SkyState.relativeLuminance(estimatedColor(atY: y, x: x)) + 0.05)
     }
 
     /// A CPU estimate of the color the shader paints at a point, without the moving detail.
@@ -58,8 +49,6 @@ struct SkyState: Equatable {
         color += (cloudLit * 0.85 - color) * snow * 0.1 * y
         return simd_clamp(color, SIMD3<Float>(repeating: 0), SIMD3<Float>(repeating: 1))
     }
-
-    private static let darkInkLuminance: Float = relativeLuminance(SIMD3<Float>(11.0 / 255, 27.0 / 255, 46.0 / 255))
 
     static func relativeLuminance(_ srgb: SIMD3<Float>) -> Float {
         func linear(_ c: Float) -> Float {
@@ -131,20 +120,27 @@ extension SkyState {
 
         var key = SkyPalette.sample(altitude: alt)
 
-        // Heavy cloud flattens the sky toward a grey that still follows the time of day.
+        // Heavy cloud flattens the sky toward a slate grey that still follows the time of day.
+        // Kept deep enough that white text always reads.
         let overcast = min(1, smooth(0.55, 1.0, cloud) * 0.85 + rainF * 0.35 + snowF * 0.25 + thunderF * 0.2)
-        let greyZenith = mix(SIMD3<Float>(0.030, 0.034, 0.046), SIMD3<Float>(0.47, 0.52, 0.59), daylight)
-        let greyHorizon = mix(SIMD3<Float>(0.065, 0.070, 0.088), SIMD3<Float>(0.69, 0.72, 0.76), daylight)
+        let greyZenith = mix(SIMD3<Float>(0.032, 0.036, 0.050), SIMD3<Float>(0.33, 0.38, 0.45), daylight)
+        let greyHorizon = mix(SIMD3<Float>(0.070, 0.075, 0.095), SIMD3<Float>(0.50, 0.54, 0.60), daylight)
         key.zenith = mix(key.zenith, greyZenith * (1 - thunderF * 0.35), overcast)
         key.horizon = mix(key.horizon, greyHorizon * (1 - thunderF * 0.3), overcast * 0.92)
         key.glow.w *= 1 - overcast * 0.75
 
-        // Clouds pick up the sun's color when it is low, and go blue-grey at night.
+        // Cloud tops take the sun's color when it is low; undersides take the sky's own cool tone,
+        // never a muddy darkened orange. At night clouds are a moonlit blue-grey.
         let twilight = 1 - min(1, abs(alt) / 12)
-        var lit = mix(SIMD3<Float>(0.13, 0.15, 0.21), SIMD3<Float>(1.0, 0.985, 0.965), daylight)
-        lit = mix(lit, SIMD3<Float>(key.glow.x, key.glow.y, key.glow.z) * 0.95 + 0.05, twilight * 0.65 * (1 - thunderF * 0.8))
-        let darkening = max(0.18, 0.62 - rainF * 0.22 - thunderF * 0.18 - cloud * 0.08)
-        let shade = mix(lit * darkening, key.zenith * 0.6, 0.25)
+        let warm = twilight * (1 - thunderF * 0.8)
+        let glowRGB = SIMD3<Float>(key.glow.x, key.glow.y, key.glow.z)
+        var lit = mix(SIMD3<Float>(0.19, 0.21, 0.27), SIMD3<Float>(0.96, 0.965, 0.975), daylight)
+        lit = mix(lit, glowRGB * SIMD3<Float>(1.0, 0.92, 0.85) + SIMD3<Float>(0.12, 0.12, 0.14), warm * 0.75)
+        let skyMid = key.zenith * 0.55 + key.horizon * 0.45
+        var shade = mix(SIMD3<Float>(0.07, 0.08, 0.11), SIMD3<Float>(0.58, 0.63, 0.71), daylight)
+        shade = mix(shade, skyMid * 0.85 + glowRGB * 0.06, warm * 0.7)
+        shade *= 1 - overcast * 0.22 - rainF * 0.25 - thunderF * 0.3
+        lit *= 1 - overcast * 0.22 - rainF * 0.15 - thunderF * 0.3
 
         let starVisibility = smooth(-5, -13, alt) * (1 - cloud * 0.92)
         let sunX = Float(0.5 + (solarHour - 12) / 15)

@@ -19,13 +19,12 @@ struct CityDetailView: View {
     var body: some View {
         let forecast = store.forecasts[city.id]
         let sky = SkyState.make(city: city, forecast: forecast, at: moment)
-        let light = sky.prefersLightText(atY: 0.3)
 
         ZStack(alignment: .topTrailing) {
             SkyView(state: sky)
                 .ignoresSafeArea()
             // A soft scrim rises as the cards scroll up, so they always sit on calm color.
-            LinearGradient(colors: [.clear, .black.opacity(light ? 0.35 : 0.12)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.clear, .black.opacity(0.3)], startPoint: .top, endPoint: .bottom)
                 .opacity(min(1, scrolled / 260))
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
@@ -66,19 +65,22 @@ struct CityDetailView: View {
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 44, height: 44)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .padding(.trailing, 18)
-                .padding(.top, 6)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .padding(.trailing, 16)
+                .padding(.top, 4)
                 .accessibilityLabel("Close")
+                .accessibilityIdentifier("close-detail")
             }
         }
-        .foregroundStyle(light ? Color.nightInk : Color.dayInk)
-        .environment(\.colorScheme, light ? .dark : .light)
-        .tint(light ? Color.nightInk : Color.dayInk)
+        .foregroundStyle(Color.ink)
+        .environment(\.colorScheme, .dark)
+        .tint(Color.ink)
     }
 
     @ViewBuilder
@@ -113,7 +115,7 @@ struct CityDetailView: View {
                 }
             }
         }
-        .shadow(color: .black.opacity(0.15), radius: 10, y: 1)
+        .skyInk()
     }
 }
 

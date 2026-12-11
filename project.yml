@@ -81,6 +81,7 @@ targets:
     scheme:
       testTargets:
         - WeatherTests
+        - WeatherUITests
       gatherCoverageData: false
   WeatherTests:
     type: bundle.unit-test
@@ -98,12 +99,28 @@ targets:
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Horizon.app/Horizon
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 5UNNTHMF44
+  WeatherUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: WeatherUITests
+    dependencies:
+      - target: Weather
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafaelsoh.weather.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Weather
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 5UNNTHMF44
 schemes:
   Weather:
     build:
       targets:
         Weather: all
         WeatherTests: [test]
+        WeatherUITests: [test]
     run:
       config: Debug
     test:
@@ -111,6 +128,7 @@ schemes:
       gatherCoverageData: false
       targets:
         - WeatherTests
+        - WeatherUITests
     profile:
       config: Release
     analyze:
